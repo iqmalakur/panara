@@ -2,6 +2,7 @@ const CACHE = "app-v1";
 const PAGE_CACHES = {
   "/": "manah-home-v1",
   "/history": "manah-history-v1",
+  "/share": "panara-share-v1",
 };
 const OFFLINE_PAGE = "/offline.html";
 
@@ -15,6 +16,10 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "claim-clients") event.waitUntil(self.clients.claim());
 });
 
 function isHtml(response) {

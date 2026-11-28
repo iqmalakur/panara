@@ -1,0 +1,275 @@
+.editor {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 0.625rem;
+}
+
+.heading {
+  font-size: clamp(1.875rem, 5vw, 2.625rem);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.preview,
+.controls {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background-color: var(--surface);
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.format {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  display: grid;
+  justify-items: center;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+  background-color: var(--surface-muted);
+  background-image:
+    radial-gradient(ellipse, var(--primary-soft), transparent 75%),
+    radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 100% 100%, 1rem 1rem;
+}
+
+.stage canvas {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 0.625rem;
+  background-color: #14291d;
+  box-shadow: 0 0 0 1px #10271933, 0 0.625rem 1.5rem #10271926;
+}
+
+.options,
+.background,
+.export {
+  padding: 1rem;
+}
+
+.titleField,
+.markerField,
+.opacityField {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.titleField {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.titleField input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background-color: var(--surface-muted);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.markerField {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  cursor: pointer;
+}
+
+.markerField input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--primary);
+  cursor: inherit;
+}
+
+.markerField:has(:disabled) {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.background {
+  border-top: 1px solid var(--line);
+}
+
+.background h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.opacityField {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.opacityField input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 2.75rem;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.hint,
+.markerStatus,
+.photoName,
+.error {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin-top: 0.25rem;
+}
+
+.upload,
+.reset,
+.download {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+}
+
+.upload {
+  position: relative;
+  margin-top: 1rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  color: var(--primary-dark);
+  background-color: var(--surface-muted);
+}
+
+.upload:hover {
+  background-color: var(--primary-soft);
+}
+
+.upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.upload:has(:focus-visible),
+.titleField input:focus-visible,
+.markerField input:focus-visible,
+.opacityField input:focus-visible,
+.reset:focus-visible,
+.download:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.photoName,
+.error {
+  margin-top: 0.5rem;
+}
+
+.error {
+  color: var(--accent-dark);
+}
+
+.reset {
+  margin: 0.125rem 0 -0.375rem -0.375rem;
+  padding: 0 0.375rem;
+  color: var(--primary-dark);
+}
+
+.reset:hover:enabled {
+  background-color: var(--primary-soft);
+}
+
+.export {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  background-color: var(--surface-muted);
+}
+
+.download {
+  padding: 0.625rem;
+  color: var(--on-primary);
+  background-color: var(--primary);
+}
+
+.download:hover:enabled {
+  background-color: var(--primary-dark);
+}
+
+.reset:disabled,
+.download:disabled {
+  opacity: 0.60;
+  cursor: default;
+}
+
+@media (width >= 48rem) {
+  .editor {
+    gap: 1.5rem;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.64fr);
+    gap: 1.25rem;
+  }
+
+  .caption,
+  .options,
+  .background,
+  .export {
+    padding-inline: 1.25rem;
+  }
+
+  .options,
+  .background,
+  .export {
+    padding-block: 1.25rem;
+  }
+
+  .stage {
+    padding: 1.25rem;
+  }
+
+  .stage canvas {
+    width: min(100%, 17rem, max(13rem, 33vh));
+  }
+}

@@ -6,6 +6,7 @@ import { useEffect } from "react";
 const OFFLINE_PAGES = [
   { path: "/", cacheName: "manah-home-v1", label: "Latihan" },
   { path: "/history", cacheName: "manah-history-v1", label: "History" },
+  { path: "/share", cacheName: "panara-share-v1", label: "Bagikan Hasil" },
 ];
 
 async function preparePage(path: string, cacheName: string) {
@@ -50,7 +51,13 @@ export default function SwRegister() {
       .catch((error) => console.warn("Could not register the service worker:", error));
 
     const prepare = async () => {
-      if (!navigator.onLine || !await ready || !active) return;
+      const registration = await ready;
+      if (!registration || !active) return;
+      if (!navigator.serviceWorker.controller) {
+        // A navigation during activation can miss the initial clients.claim().
+        registration.active?.postMessage("claim-clients");
+      }
+      if (!navigator.onLine) return;
 
       await Promise.all(OFFLINE_PAGES.map(async ({ path, cacheName, label }) => {
         try {

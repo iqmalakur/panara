@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import type { Practice } from "@/lib/db";
 import { HistoryTargetArrows } from "@/components/history/HistoryTargetArrows";
 import { Result } from "@/components/scoring/Result";
@@ -104,9 +105,20 @@ export function PracticeResult({
       aria-labelledby="result-heading"
       className="rounded-2xl border border-line bg-surface p-4 sm:p-5"
     >
-      <Heading id="result-heading" className="mb-4 text-xl font-bold tracking-tight text-ink sm:text-2xl">
-        Hasil Latihan
-      </Heading>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Heading id="result-heading" className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+          Hasil Latihan
+        </Heading>
+        {practice.id !== undefined && (
+          <Link
+            href={`/share?id=${practice.id}`}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-soft px-4
+              text-sm font-semibold text-primary hover:underline focus-visible:outline-2"
+          >
+            Bagikan Hasil <span aria-hidden>↗</span>
+          </Link>
+        )}
+      </div>
       <Result
         endCount={practice.endCount}
         arrowCount={practice.arrowCount}

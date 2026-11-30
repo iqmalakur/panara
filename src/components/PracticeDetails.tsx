@@ -3,13 +3,14 @@
 import { useRef } from "react";
 import Link from "next/link";
 import type { Practice } from "@/lib/db";
+import { getTotalArrows } from "@/lib/score";
 import { HistoryTargetArrows } from "@/components/history/HistoryTargetArrows";
 import { Result } from "@/components/scoring/Result";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 
 export function PracticeEnds({ practice }: { practice: Practice }) {
   const surface = useRef<HTMLElement>(null);
-  const maxEndScore = Math.max(0, ...practice.targetScores) * practice.arrowCount;
+  const maxArrowScore = Math.max(0, ...practice.targetScores);
 
   return (
     <section ref={surface} aria-labelledby="ends-heading" className="flex flex-col gap-3 sm:gap-4">
@@ -26,7 +27,9 @@ export function PracticeEnds({ practice }: { practice: Practice }) {
             <div className="min-w-0 wrap-anywhere">
               <span className="sr-only">Skor rambahan </span>
               <span className="text-sm font-bold text-primary tabular-nums">
-                {scores.reduce((sum, score) => sum + score, 0)} / {maxEndScore}
+                {scores.reduce((sum, score) => sum + score, 0)} / {
+                  maxArrowScore * (practice.arrowCount ?? scores.length)
+                }
               </span>
             </div>
           </header>
@@ -76,13 +79,15 @@ export function PracticeInfo({ practice }: { practice: Practice }) {
           <dt className="text-ink-muted">Rambahan</dt>
           <dd className="mt-1 font-semibold text-ink">{practice.endCount}</dd>
         </div>
-        <div>
-          <dt className="text-ink-muted">Panah per rambahan</dt>
-          <dd className="mt-1 font-semibold text-ink">{practice.arrowCount}</dd>
-        </div>
+        {practice.mode !== "practice" && (
+          <div>
+            <dt className="text-ink-muted">Panah per rambahan</dt>
+            <dd className="mt-1 font-semibold text-ink">{practice.arrowCount}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-ink-muted">Total panah</dt>
-          <dd className="mt-1 font-semibold text-ink">{practice.endCount * practice.arrowCount}</dd>
+          <dd className="mt-1 font-semibold text-ink">{getTotalArrows(practice)}</dd>
         </div>
         <div className="col-span-full border-t border-line pt-3">
           <dt className="text-ink-muted">Pilihan skor target</dt>
@@ -119,12 +124,7 @@ export function PracticeResult({
           </Link>
         )}
       </div>
-      <Result
-        endCount={practice.endCount}
-        arrowCount={practice.arrowCount}
-        targetScores={practice.targetScores}
-        userScores={practice.userScores}
-      />
+      <Result practice={practice} />
     </section>
   );
 }

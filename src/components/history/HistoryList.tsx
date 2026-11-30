@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { db, type Practice } from "@/lib/db";
-import { calculateScore } from "@/lib/score";
+import { calculateScore, getTotalArrows } from "@/lib/score";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { Alert } from "@/components/Alert";
 import { StatusCard } from "@/components/StatusCard";
@@ -49,7 +49,8 @@ function HistoryRow({
             {practice.distance !== undefined && ` · ${practice.distance} m`}
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {practice.endCount} rambahan × {practice.arrowCount} panah
+            {practice.endCount} rambahan
+            {practice.mode === "practice" ? ` · ${getTotalArrows(practice)} panah` : ` × ${practice.arrowCount} panah`}
           </p>
         </div>
 
@@ -59,9 +60,11 @@ function HistoryRow({
               <strong className="text-xl font-bold text-primary sm:text-2xl">{totalScore}</strong>
               {" / "}{maxScore}
             </p>
-            <p className={`mt-1 text-xs font-semibold ${isPassed ? "text-primary" : "text-ink-muted"}`}>
-              {isPassed ? "Lulus" : "Coba lagi"}
-            </p>
+            {isPassed !== null && (
+              <p className={`mt-1 text-xs font-semibold ${isPassed ? "text-primary" : "text-ink-muted"}`}>
+                {isPassed ? "Lulus" : "Coba lagi"}
+              </p>
+            )}
           </div>
           <span aria-hidden="true" className="hidden text-xl text-ink-muted min-[360px]:inline">›</span>
         </div>

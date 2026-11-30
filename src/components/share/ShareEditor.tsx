@@ -5,7 +5,7 @@ import type { ChangeEvent } from "react";
 import { PracticeDate } from "@/components/history/PracticeDate";
 import type { Practice } from "@/lib/db";
 import { getPracticeTitle } from "@/lib/practice-title";
-import { calculateScore } from "@/lib/score";
+import { calculateScore, getTotalArrows } from "@/lib/score";
 import { insideBox } from "@/lib/target-geometry";
 import type { ArrowEntry } from "@/types/target-session";
 import { renderPosterArrows } from "./poster-arrow-layer";
@@ -140,7 +140,7 @@ function PosterDescription({ id, practice, markers }: {
   markers: ReturnType<typeof getMarkers>;
 }) {
   const { totalScore, maxScore } = calculateScore(practice);
-  const totalArrows = practice.endCount * practice.arrowCount;
+  const totalArrows = getTotalArrows(practice);
   const target = practice.targetSnapshot;
   const { hits, misses } = markers;
   const positioned = hits + misses;

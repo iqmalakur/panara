@@ -17,10 +17,16 @@ export interface SetupDraft extends SessionSetup {
   distance: number;
 }
 
-export interface TargetSession extends SetupDraft {
+export type SessionMode = "scoring" | "practice";
+
+export type SessionArrowCount =
+  | { mode?: "scoring"; arrowCount: number }
+  | { mode: "practice"; arrowCount?: never };
+
+export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionArrowCount & {
   sessionId: string;
   currentEnd: number;
   isStarted: true;
   targetSnapshot: TargetConfig;
   ends: ArrowEntry[][];
-}
+};

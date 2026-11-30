@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { calculateScore } from "./score";
+import { calculateScore, getTotalArrows } from "./score";
 
 const practice = {
   targetScores: [1, 2, 3, 4, 5, 6],
@@ -41,5 +41,20 @@ assert.deepEqual(calculateScore({ ...practice, endCount: 0, userScores: [] }), {
 assert.equal(calculateScore({ ...practice, userScores: [[6, 3], [2, 0]] }).isPassed, false);
 assert.equal(calculateScore(practice, 51).isPassed, false);
 assert.equal(calculateScore(practice, 40).isPassed, true);
+
+const openPractice = {
+  mode: "practice" as const,
+  endCount: 2,
+  targetScores: [10, 5],
+  userScores: [[10, 5], [5, 0, 5]],
+};
+
+assert.equal(getTotalArrows(openPractice), 5);
+assert.deepEqual(calculateScore(openPractice), {
+  maxScore: 50,
+  totalScore: 25,
+  percentage: 50,
+  isPassed: null,
+});
 
 console.log("calculateScore: all checks passed");

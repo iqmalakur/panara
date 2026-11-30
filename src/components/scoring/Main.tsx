@@ -6,7 +6,7 @@ import { Alert } from "@/components/Alert";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PracticeEnds, PracticeResult } from "@/components/PracticeDetails";
 import { useScoringNavigationGuard } from "@/components/layout/ScoringNavigation";
-import { completeEnd } from "@/lib/target-session";
+import { completeEnd, finishEndCount, firstIncompleteEnd } from "@/lib/target-session";
 import { Setup } from "./Setup";
 import { End } from "./End";
 import { useScoringBack } from "./useScoringBack";
@@ -15,10 +15,11 @@ import { useScoringSession } from "./useScoringSession";
 type Scoring = ReturnType<typeof useScoringSession>;
 
 function confirmPracticeCancellation(scoring: Scoring, afterCancel?: () => void) {
+  const mode = scoring.session?.mode === "practice" ? "Latihan" : "Skoring";
   scoring.setDialog({
     title: "Batalkan latihan?", type: "danger",
     message: afterCancel
-      ? "Skoring sedang berjalan. Jika latihan dibatalkan, semua skor sesi ini akan dihapus."
+      ? `${mode} sedang berjalan. Jika latihan dibatalkan, semua skor sesi ini akan dihapus.`
       : "Semua skor pada sesi latihan ini akan dihapus.",
     confirmText: "Ya, batalkan", cancelText: "Batal",
     failureMessage: "Gagal menghapus draf. Skor tetap tersedia di halaman ini. Silakan coba lagi.",
@@ -41,29 +42,41 @@ function SessionScreen({
   setAiming: (busy: boolean) => void;
   onBack: () => void;
 }) {
-  const { session, commit, updateEnd, setDialog } = scoring;
+  const { session, updateEnd, setDialog } = scoring;
   if (!session) return null;
+
+  const isPractice = session.mode === "practice";
   const entries = session.ends[session.currentEnd - 1];
-  const currentComplete = completeEnd(entries);
-  const completed = session.ends.filter(completeEnd).length;
-  const allComplete = completed === session.endCount;
-  const isLast = session.currentEnd === session.endCount;
+  const incomplete = firstIncompleteEnd(session.ends);
+  const canAdvance = !incomplete || incomplete > session.currentEnd;
+  const canFinish = !incomplete || incomplete > finishEndCount(session);
+  const finalScoringEnd = !isPractice && session.currentEnd === session.endCount;
 
   return (
-    <section className="scoring-session">
+    <form
+      className="scoring-session"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if ((isPractice || finalScoringEnd) && !aiming && !scoring.pending && !scoring.dialog) {
+          scoring.requestFinish();
+        }
+      }}
+    >
       <header className="session-heading">
         <p>Latihan · {session.distance} m</p>
-        <h1>Rambahan {session.currentEnd} dari {session.endCount}</h1>
-        <progress
-          aria-label="Rambahan lengkap"
-          value={completed}
-          max={session.endCount}
-        />
+        <h1>Rambahan {session.currentEnd}{!isPractice && ` dari ${session.endCount}`}</h1>
+        {!isPractice && (
+          <progress
+            aria-label="Rambahan lengkap"
+            value={session.ends.filter(completeEnd).length}
+            max={session.endCount}
+          />
+        )}
       </header>
       <fieldset disabled={scoring.pending}>
         <End
           key={session.currentEnd}
-          entries={entries} target={session.targetSnapshot}
+          entries={entries} target={session.targetSnapshot} allowSlotChanges={isPractice}
           disabled={scoring.pending || Boolean(scoring.dialog)}
           onChange={updateEnd} onBusyChange={setAiming}
           onReset={(afterReset) => setDialog({
@@ -76,29 +89,33 @@ function SessionScreen({
             },
           })}
         />
-        {isLast && currentComplete && !allComplete && (
+        {incomplete > 0 && incomplete < session.currentEnd && (
           <p className="scoring-help">
             Lengkapi rambahan sebelumnya untuk menyimpan latihan.
           </p>
         )}
-        <div className="scoring-actions scoring-navigation">
-          <button
-            type="button" disabled={aiming} onClick={onBack}
-          >{session.currentEnd > 1 ? "Kembali" : "Batalkan latihan"}</button>
-          <button
-            type="button" className="scoring-primary"
-            disabled={aiming || !currentComplete || (isLast && !allComplete)}
-            onClick={() => !isLast
-              ? commit({ ...session, currentEnd: session.currentEnd + 1 })
-              : setDialog({
-                title: "Selesaikan skoring?", type: "success",
-                message: "Hasil akhir akan dihitung dan disimpan berdasarkan semua panah yang sudah dicatat.",
-                confirmText: "Selesai", cancelText: "Batal", onConfirm: scoring.finish,
-              })}
-          >{isLast ? "Selesai" : "Lanjut"}</button>
+        <div className={`scoring-navigation${isPractice ? " practice-navigation" : ""}`}>
+          <div className="scoring-actions">
+            <button type="button" disabled={aiming} onClick={onBack}>
+              {session.currentEnd > 1 ? "Kembali" : "Batalkan latihan"}
+            </button>
+            <button
+              type={finalScoringEnd ? "submit" : "button"} className="scoring-primary"
+              disabled={aiming || (finalScoringEnd ? !canFinish : !canAdvance)}
+              onClick={(event) => {
+                if (finalScoringEnd) return;
+                // The same button can become a submit button as the end changes.
+                event.preventDefault();
+                scoring.nextEnd();
+              }}
+            >{isPractice ? "Lanjutkan" : finalScoringEnd ? "Selesai" : "Lanjut"}</button>
+          </div>
+          {isPractice && (
+            <button type="submit" disabled={aiming || !canFinish}>Selesai Latihan</button>
+          )}
         </div>
       </fieldset>
-    </section>
+    </form>
   );
 }
 
@@ -114,13 +131,7 @@ function StorageMessages({ scoring }: { scoring: Scoring }) {
           {scoring.initial?.blocked && (
             <div className="scoring-actions">
               {scoring.initial.session && (
-                <button type="button" onClick={() => scoring.setDialog({
-                  title: "Lanjutkan skoring?", type: "info",
-                  message: "Sesi skoring akan dilanjutkan dari rambahan terakhir.",
-                  confirmText: "Lanjutkan", cancelText: "Buat ulang sesi",
-                  onConfirm: scoring.resumeStored,
-                  onCancel: scoring.discard,
-                })}>Lanjutkan sesi tersimpan</button>
+                <button type="button" onClick={scoring.promptResume}>Lanjutkan sesi tersimpan</button>
               )}
               <button type="button" onClick={scoring.discard}>Buat sesi baru dan buang draft</button>
             </div>

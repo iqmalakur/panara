@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
-  emptyEnds, isValidTargetSession, restoreTargetSession, scoreProjection,
+  advanceTargetSession, createTargetSession, emptyEnds, finishEndCount, firstIncompleteEnd,
+  isValidTargetSession, restoreTargetSession, scoreProjection,
 } from "./target-session";
 import { classifyPoint } from "./target-geometry";
 import { createTarget } from "./target-settings";
@@ -43,3 +44,56 @@ async function check() {
 }
 
 void check();
+
+const largePractice: TargetSession = {
+  mode: "practice",
+  schemaVersion: 2,
+  sessionId: crypto.randomUUID(),
+  title: "Long practice",
+  distance: 18,
+  endCount: 21,
+  currentEnd: 21,
+  isStarted: true,
+  targetSnapshot: createTarget(),
+  ends: [
+    ...emptyEnds({ endCount: 20, arrowCount: 1 }),
+    ...emptyEnds({ endCount: 1, arrowCount: 121 })
+      .map((end) => end.map((entry) => ({ ...entry, id: `long-${entry.id}` }))),
+  ],
+};
+
+assert.equal(isValidTargetSession(largePractice), true);
+assert.equal(scoreProjection(largePractice).mode, "practice");
+assert.equal(scoreProjection(largePractice).userScores[20].length, 121);
+assert.equal(isValidTargetSession({ ...largePractice, arrowCount: 1 }), false);
+assert.equal(isValidTargetSession({ ...largePractice, mode: "unknown" }), false);
+assert.equal(isValidTargetSession({ ...largePractice, currentEnd: 22 }), false);
+assert.equal(isValidTargetSession({ ...largePractice, endCount: 1, currentEnd: 1, ends: [[]] }), false);
+
+const fresh = createTargetSession({
+  schemaVersion: 2, title: "", distance: 8, endCount: 4, arrowCount: 12,
+}, createTarget(), "practice");
+
+assert.equal(fresh.ends[0].length, 5);
+assert.equal(firstIncompleteEnd(fresh.ends, finishEndCount(fresh)), 1);
+assert.equal(advanceTargetSession(fresh), null);
+
+const complete = fresh.ends[0].slice(0, 2).map(({ id }) => ({ id, status: "miss" as const, x: 1.2, y: 0 }));
+const advanced = advanceTargetSession({ ...fresh, ends: [complete] });
+assert.ok(advanced);
+assert.equal(advanced.currentEnd, 2);
+assert.equal(advanced.ends[1].length, 2);
+assert.equal(finishEndCount(advanced), 1);
+assert.equal(firstIncompleteEnd(advanced.ends, finishEndCount(advanced)), 0);
+
+const partial = { ...advanced, ends: [complete, [{ ...complete[0], id: "2:1" }, advanced.ends[1][1]]] };
+assert.equal(finishEndCount(partial), 2);
+assert.equal(firstIncompleteEnd(partial.ends, finishEndCount(partial)), 2);
+
+const revisited = advanceTargetSession({ ...partial, currentEnd: 1, ends: [complete.slice(0, 1), partial.ends[1]] });
+assert.ok(revisited);
+assert.deepEqual(revisited.ends.map((end) => end.length), [1, 2]);
+
+const repaired = { ...partial, ends: [complete, partial.ends[1].slice(0, 1)] };
+assert.equal(firstIncompleteEnd(repaired.ends, finishEndCount(repaired)), 0);
+assert.equal(firstIncompleteEnd([fresh.ends[0], repaired.ends[1]], 2), 1);

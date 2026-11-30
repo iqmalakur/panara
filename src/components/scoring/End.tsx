@@ -15,12 +15,13 @@ export interface EndProps {
   target: TargetConfig;
   entries: ArrowEntry[];
   disabled: boolean;
+  allowSlotChanges: boolean;
   onChange: (entries: ArrowEntry[]) => void;
   onBusyChange: (busy: boolean) => void;
   onReset: (afterReset: () => void) => void;
 }
 
-export function End({ target, entries, disabled, onChange, onBusyChange, onReset }: EndProps) {
+export function End({ target, entries, disabled, allowSlotChanges, onChange, onBusyChange, onReset }: EndProps) {
   const box = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(() => Math.max(0, entries.findIndex((entry) => entry.status === "empty")));
@@ -45,6 +46,22 @@ export function End({ target, entries, disabled, onChange, onBusyChange, onReset
   const removeSelected = () => {
     onChange(entries.map((entry, index) => index === selected ? { id: entry.id, status: "empty" } : entry));
     setAnnouncement(`Panah ${selected + 1} dikembalikan ke bawah.`);
+    box.current?.focus({ preventScroll: true });
+  };
+
+  const addSlot = () => {
+    if (busy || !allowSlotChanges) return;
+    onChange([...entries, { id: crypto.randomUUID(), status: "empty" }]);
+    setSelected(entries.length);
+    setAnnouncement(`Panah ${entries.length + 1} ditambahkan.`);
+  };
+
+  const deleteSlot = (index: number) => {
+    if (busy || !allowSlotChanges || entries.length <= 1) return;
+    const next = entries.filter((_, position) => position !== index);
+    onChange(next);
+    setSelected(Math.min(selected - (index < selected ? 1 : 0), next.length - 1));
+    setAnnouncement(`Panah ${index + 1} dihapus.`);
     box.current?.focus({ preventScroll: true });
   };
 
@@ -77,6 +94,8 @@ export function End({ target, entries, disabled, onChange, onBusyChange, onReset
         <ArrowDock
           entries={entries} selected={selected} disabled={busy}
           onSelect={setSelected} onRemove={removeSelected}
+          onAddSlot={allowSlotChanges ? addSlot : undefined}
+          onDeleteSlot={allowSlotChanges ? deleteSlot : undefined}
         />
         <TargetArrowLayer
           surface={surface} box={box} target={target} entries={entries}

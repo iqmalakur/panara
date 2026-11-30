@@ -1,4 +1,6 @@
-import type { ArrowEntry, SessionSetup, SetupDraft, TargetSession } from "../types/target-session";
+import type {
+  ArrowEntry, SessionArrowCount, SessionMode, SessionSetup, SetupDraft, TargetSession,
+} from "../types/target-session";
 import type { TargetConfig } from "../types/target";
 import { classifyPoint } from "./target-geometry";
 import { createTarget, isRecord, isValidTarget } from "./target-settings";
@@ -18,11 +20,28 @@ export function isValidSetupDraft(value: unknown): value is SetupDraft {
 }
 
 export function emptyEnds(setup: SessionSetup): ArrowEntry[][] {
-  return Array.from({ length: setup.endCount }, (_, end) =>
-    Array.from({ length: setup.arrowCount }, (_, arrow) => ({
-      id: `${end + 1}:${arrow + 1}`, status: "empty" as const,
-    })),
-  );
+  return Array.from({ length: setup.endCount }, (_, end) => emptyEnd(end + 1, setup.arrowCount));
+}
+
+function emptyEnd(endNumber: number, arrowCount: number): ArrowEntry[] {
+  return Array.from({ length: arrowCount }, (_, arrow) => ({
+    id: `${endNumber}:${arrow + 1}`, status: "empty",
+  }));
+}
+
+export function createTargetSession(setup: SetupDraft, target: TargetConfig, mode: SessionMode): TargetSession {
+  const { endCount, arrowCount, ...metadata } = setup;
+  const session = {
+    ...metadata,
+    sessionId: crypto.randomUUID(),
+    currentEnd: 1,
+    isStarted: true as const,
+    targetSnapshot: structuredClone(target),
+  };
+
+  return mode === "practice"
+    ? { ...session, mode, endCount: 1, ends: [emptyEnd(1, 5)] }
+    : { ...session, endCount, arrowCount, ends: emptyEnds(setup) };
 }
 
 export function entryScore(entry: ArrowEntry) {
@@ -36,9 +55,13 @@ export function entryLabel(entry: ArrowEntry) {
 }
 
 export function scoreProjection(session: TargetSession) {
+  const countFields: SessionArrowCount = session.mode === "practice"
+    ? { mode: session.mode }
+    : { arrowCount: session.arrowCount };
+
   return {
+    ...countFields,
     endCount: session.endCount,
-    arrowCount: session.arrowCount,
     targetScores: session.targetSnapshot.rings.map((ring) => ring.score),
     userScores: session.ends.map((end) => end.map(entryScore)),
   };
@@ -60,18 +83,27 @@ export function validEntry(value: unknown, target: TargetConfig): value is Arrow
 }
 
 export function isValidTargetSession(value: unknown): value is TargetSession {
-  if (!isValidSetupDraft(value) || !isRecord(value) || value.isStarted !== true
+  if (!isRecord(value) || value.schemaVersion !== 2 || value.isStarted !== true
+    || typeof value.title !== "string" || !isValidDistance(value.distance)
+    || !Array.isArray(value.ends) || value.ends.length === 0
+    || value.endCount !== value.ends.length
     || typeof value.sessionId !== "string"
     || !/^(?:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|legacy-[0-9a-f]{64})$/i
       .test(value.sessionId)
     || !Number.isInteger(value.currentEnd) || Number(value.currentEnd) < 1
-    || Number(value.currentEnd) > value.endCount
-    || !isValidTarget(value.targetSnapshot) || !Array.isArray(value.ends)
-    || value.ends.length !== value.endCount) return false;
+    || Number(value.currentEnd) > value.ends.length
+    || !isValidTarget(value.targetSnapshot)) return false;
+
+  if (value.mode === "practice") {
+    if (value.arrowCount !== undefined) return false;
+  } else if ((value.mode !== undefined && value.mode !== "scoring") || !validCounts(value)) {
+    return false;
+  }
 
   const target = value.targetSnapshot;
   const ids = new Set<string>();
-  return value.ends.every((end) => Array.isArray(end) && end.length === value.arrowCount
+  return value.ends.every((end) => Array.isArray(end) && end.length > 0
+    && (value.mode === "practice" || end.length === value.arrowCount)
     && end.every((entry: unknown) => {
       if (!validEntry(entry, target) || ids.has(entry.id)) return false;
       ids.add(entry.id);
@@ -104,5 +136,28 @@ export async function restoreTargetSession(value: unknown, preferences?: unknown
 }
 
 export function completeEnd(entries: ArrowEntry[]) {
-  return entries.every((entry) => entry.status !== "empty");
+  return entries.length > 0 && entries.every((entry) => entry.status !== "empty");
+}
+
+export function firstIncompleteEnd(ends: ArrowEntry[][], through = ends.length) {
+  return ends.findIndex((entries, index) => index < through && !completeEnd(entries)) + 1;
+}
+
+export function advanceTargetSession(session: TargetSession): TargetSession | null {
+  const { currentEnd, ends, endCount } = session;
+  if (firstIncompleteEnd(ends, currentEnd)) return null;
+  if (currentEnd < endCount) return { ...session, currentEnd: currentEnd + 1 };
+  if (session.mode !== "practice") return null;
+
+  const nextEnd = currentEnd + 1;
+  const entries = emptyEnd(nextEnd, ends[currentEnd - 1].length);
+  return { ...session, currentEnd: nextEnd, endCount: nextEnd, ends: [...ends, entries] };
+}
+
+export function finishEndCount(session: TargetSession) {
+  const { mode, ends, endCount } = session;
+  const lastEnd = ends[endCount - 1];
+  return mode === "practice" && endCount > 1 && lastEnd.every((entry) => entry.status === "empty")
+    ? endCount - 1
+    : endCount;
 }

@@ -1,5 +1,5 @@
 import type { Practice } from "@/lib/db";
-import { calculateScore } from "@/lib/score";
+import { calculateScore, getTotalArrows } from "@/lib/score";
 import { insideBox } from "@/lib/target-geometry";
 import { createTarget } from "@/lib/target-settings";
 import type { TargetConfig } from "@/types/target";
@@ -251,7 +251,7 @@ function drawTarget(
   context.font = `500 27px ${font}`;
 
   const positioned = hits + misses;
-  const totalArrows = practice.endCount * practice.arrowCount;
+  const totalArrows = getTotalArrows(practice);
   if (!positioned) {
     context.fillText(practice.targetSnapshot
       ? "Posisi panah tidak tersedia"
@@ -283,7 +283,7 @@ function drawStats(
   const stats = [
     ["JARAK", practice.distance === undefined ? "Tidak tercatat" : `${practice.distance} m`],
     ["RAMBAHAN", numberFormat.format(practice.endCount)],
-    ["TOTAL PANAH", numberFormat.format(practice.endCount * practice.arrowCount)],
+    ["TOTAL PANAH", numberFormat.format(getTotalArrows(practice))],
   ];
 
   context.fillStyle = line;

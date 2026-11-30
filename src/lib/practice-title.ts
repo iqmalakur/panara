@@ -1,7 +1,9 @@
 import type { Practice } from "./db";
+import type { SessionMode } from "../types/target-session";
 
 export function getPracticeTitle(
   practice: Pick<Practice, "title" | "distance" | "createdAt">,
+  mode: SessionMode = "practice",
 ): string {
   if (practice.title?.trim()) return practice.title.trim();
 
@@ -14,5 +16,6 @@ export function getPracticeTitle(
     year: "numeric",
   });
 
-  return `Latihan ${distance} · ${date}`;
+  const label = mode === "scoring" ? "Scoring" : "Latihan";
+  return `${label} ${distance} · ${date}`;
 }

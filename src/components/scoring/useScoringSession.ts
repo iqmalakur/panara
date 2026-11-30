@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AlertProps } from "@/components/Alert";
-import type { ArrowEntry, SetupDraft, TargetSession } from "@/types/target-session";
+import type { ArrowEntry, SessionMode, SetupDraft, TargetSession } from "@/types/target-session";
 import { db, type Practice } from "@/lib/db";
 import { createTarget, prepareTargetSettings, readTargetSettings } from "@/lib/target-settings";
-import { completeEnd, emptyEnds, isValidSetupDraft, scoreProjection } from "@/lib/target-session";
+import {
+  advanceTargetSession, createTargetSession, finishEndCount, firstIncompleteEnd, isValidSetupDraft, scoreProjection,
+} from "@/lib/target-session";
 import { DEFAULT_SETUP, loadScoringState, saveScoringDraft, STORAGE_WARNING } from "@/lib/scoring-storage";
 
 type Dialog = (Omit<AlertProps, "show"> & { failureMessage?: string }) | null;
@@ -25,7 +27,7 @@ function useScoringDialog() {
     try {
       busy.current = true;
       await dialog?.onConfirm?.();
-      setDialog(null);
+      setDialog((active) => active === dialog ? null : active);
     } catch {
       setDialog((previous) => ({
         ...previous, type: "danger", title: previous?.title ?? "Gagal menyimpan latihan",
@@ -39,20 +41,92 @@ function useScoringDialog() {
     closeDialog: () => { if (!busy.current) setDialog(null); } };
 }
 
-export function useScoringSession() {
-  const [initial, setInitial] = useState<Awaited<ReturnType<typeof loadScoringState>> | null>(null);
+function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
   const [setup, setSetup] = useState(DEFAULT_SETUP);
   const [target, setTarget] = useState(createTarget);
+
+  const editSetup = (next: SetupDraft) => {
+    setSetup(next);
+    try { localStorage.setItem("setup", JSON.stringify(next)); }
+    catch { setMessage(STORAGE_WARNING); }
+  };
+
+  const prepareSession = (mode: SessionMode) => {
+    if (!isValidSetupDraft(setup)) return;
+    let settings;
+
+    try { settings = prepareTargetSettings(localStorage, target); }
+    catch (error) {
+      if (error instanceof DOMException) settings = { target, saved: false };
+      else { setMessage("Target tersimpan tidak valid. Periksa dan simpan ulang melalui Pengaturan."); return; }
+    }
+
+    setTarget(settings.target);
+    return { session: createTargetSession(setup, settings.target, mode), settingsSaved: settings.saved };
+  };
+
+  return { setup, setSetup, target, setTarget, editSetup, prepareSession };
+}
+
+function prepareFinish(
+  session: TargetSession,
+  commit: (session: TargetSession) => boolean,
+  setDialog: (dialog: Dialog) => void,
+) {
+  const endCount = finishEndCount(session);
+  const incomplete = firstIncompleteEnd(session.ends, endCount);
+
+  if (incomplete) {
+    commit({ ...session, currentEnd: incomplete });
+    setDialog({
+      type: "warning", title: "Rambahan belum lengkap",
+      message: `Catat semua panah yang tersisa di rambahan ${incomplete} sebelum menyelesaikan sesi.`,
+      confirmText: "OK",
+    });
+    return;
+  }
+
+  return endCount === session.endCount ? session : {
+    ...session, endCount, ends: session.ends.slice(0, endCount),
+    currentEnd: Math.min(session.currentEnd, endCount),
+  };
+}
+
+type LoadedScoringState = Awaited<ReturnType<typeof loadScoringState>>;
+
+function useScoringRestore(onLoad: (loaded: LoadedScoringState) => void) {
+  const applyLoaded = useEffectEvent(onLoad);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadScoringState().then((loaded) => {
+      if (!cancelled) applyLoaded(loaded);
+    });
+    return () => { cancelled = true; };
+  }, []);
+}
+
+function finishConfirmation(session: TargetSession, finish: () => Promise<void>): Dialog {
+  const mode = session.mode === "practice" ? "latihan" : "skoring";
+  return {
+    title: `Selesaikan ${mode}?`, type: "success",
+    message: "Hasil akhir akan dihitung dan disimpan berdasarkan semua panah yang sudah dicatat.",
+    confirmText: "Selesai", cancelText: "Batal", onConfirm: finish,
+  };
+}
+
+export function useScoringSession() {
+  const [initial, setInitial] = useState<LoadedScoringState | null>(null);
   const [session, setSession] = useState<TargetSession | null>(null);
   const [result, setResult] = useState<Practice | null>(null);
   const [message, setMessage] = useState("");
-  const dialogs = useScoringDialog();
-  const { setDialog } = dialogs;
+  const { setup, setSetup, target, setTarget, editSetup, prepareSession } = useScoringSetup(setMessage);
+  const { setDialog, ...dialogs } = useScoringDialog();
   const [cleanupFailed, setCleanupFailed] = useState(false);
   const latest = useRef<TargetSession | null>(null);
   const completed = useRef(false);
-
   const clearDraft = () => setCleanupFailed(!removeScoringDraft());
+
   const discard = () => {
     const removed = removeScoringDraft();
     setMessage(removed ? "" : STORAGE_WARNING);
@@ -68,58 +142,48 @@ export function useScoringSession() {
   };
   const resume = (restored: TargetSession, converted: boolean) => {
     const saved = commit(restored);
-    setSetup({
-      schemaVersion: 2, title: restored.title, distance: restored.distance,
-      endCount: restored.endCount, arrowCount: restored.arrowCount,
-    });
+    setSetup((previous) => ({
+      ...previous,
+      title: restored.title,
+      distance: restored.distance,
+      ...(restored.mode === "practice" ? {} : {
+        endCount: restored.endCount, arrowCount: restored.arrowCount,
+      }),
+    }));
     setInitial((previous) => previous ? { ...previous, blocked: false } : previous);
     if (converted) setMessage((saved ? "" : STORAGE_WARNING + " ") + "Draft lama dipulihkan tanpa posisi buatan. "
       + "Periksa slot nol yang sekarang belum diisi, termasuk rambahan sebelumnya.");
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    loadScoringState().then((loaded) => {
-      if (cancelled) return;
-      setInitial(loaded);
-      setSetup(loaded.setup);
-      setTarget(loaded.target);
-      setMessage(loaded.message);
-      if (loaded.completed) clearDraft();
-      if (loaded.session) setDialog({
-        type: "info", title: "Lanjutkan skoring?",
-        message: "Sesi skoring akan dilanjutkan dari rambahan terakhir.",
-        confirmText: "Lanjutkan", cancelText: "Buat ulang sesi",
-        onConfirm: () => resume(loaded.session!, loaded.converted), onCancel: discard,
-      });
+  const promptResume = (restored: TargetSession, converted: boolean) => {
+    const mode = restored.mode === "practice" ? "latihan" : "skoring";
+    setDialog({
+      type: "info", title: `Lanjutkan ${mode}?`,
+      message: `Sesi ${mode} akan dilanjutkan dari rambahan terakhir.`,
+      confirmText: "Lanjutkan", cancelText: "Buat ulang sesi",
+      onConfirm: () => resume(restored, converted), onCancel: discard,
     });
-    return () => { cancelled = true; };
-    // Initial restoration runs once; later actions use explicit state updates.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const editSetup = (next: SetupDraft) => {
-    setSetup(next);
-    try { localStorage.setItem("setup", JSON.stringify(next)); }
-    catch { setMessage(STORAGE_WARNING); }
   };
-  const start = () => {
-    if (!isValidSetupDraft(setup) || initial?.blocked || initial?.settingsError) return;
-    let settings;
-    try { settings = prepareTargetSettings(localStorage, target); }
-    catch (error) {
-      if (error instanceof DOMException) settings = { target, saved: false };
-      else { setMessage("Target tersimpan tidak valid. Periksa dan simpan ulang melalui Pengaturan."); return; }
-    }
+
+  useScoringRestore((loaded) => {
+    setInitial(loaded);
+    setSetup(loaded.setup);
+    setTarget(loaded.target);
+    setMessage(loaded.message);
+    if (loaded.completed) clearDraft();
+    if (loaded.session) promptResume(loaded.session, loaded.converted);
+  });
+
+  const start = (mode: SessionMode) => {
+    if (initial?.blocked || initial?.settingsError) return;
+    const prepared = prepareSession(mode);
+    if (!prepared) return;
+
     completed.current = false;
     setResult(null);
     setCleanupFailed(false);
-    setTarget(settings.target);
-    commit({
-      ...setup, sessionId: crypto.randomUUID(), currentEnd: 1, isStarted: true,
-      targetSnapshot: structuredClone(settings.target), ends: emptyEnds(setup),
-    });
-    if (!settings.saved) setMessage((previous) => previous
+    commit(prepared.session);
+    if (!prepared.settingsSaved) setMessage((previous) => previous
       + " Pengaturan target tidak tersedia. Sesi ini memakai konfigurasi terakhir yang ditampilkan.");
   };
   const updateEnd = (entries: ArrowEntry[]) => {
@@ -128,9 +192,13 @@ export function useScoringSession() {
     commit({ ...current, ends: current.ends.map((end, index) =>
       index === current.currentEnd - 1 ? entries : end) });
   };
+  const getFinishSession = () => latest.current && !completed.current
+    ? prepareFinish(latest.current, commit, setDialog)
+    : undefined;
+
   const finish = async () => {
-    const current = latest.current;
-    if (!current || completed.current || !current.ends.every(completeEnd)) return;
+    const current = getFinishSession();
+    if (!current) return;
     const practice = await db.addPractice({
       ...scoreProjection(current), schemaVersion: 2, targetSnapshot: current.targetSnapshot,
       ends: current.ends, title: current.title, distance: current.distance,
@@ -142,14 +210,22 @@ export function useScoringSession() {
     setResult(practice);
   };
   return {
-    ...dialogs, initial, setup, target, session, result, message, cleanupFailed,
-    editSetup, start, commit, updateEnd, finish, clearDraft, discard,
+    ...dialogs, setDialog, initial, setup, target, session, result, message, cleanupFailed,
+    editSetup, start, updateEnd, clearDraft, discard,
+    requestFinish: () => {
+      const current = getFinishSession();
+      if (current) setDialog(finishConfirmation(current, finish));
+    },
+    nextEnd: () => {
+      const next = latest.current && advanceTargetSession(latest.current);
+      if (next) commit(next);
+    },
     previousEnd: () => {
       const current = latest.current;
       if (current && current.currentEnd > 1) commit({ ...current, currentEnd: current.currentEnd - 1 });
     },
     retrySave: () => { if (latest.current) commit(latest.current); },
-    resumeStored: () => { if (initial?.session) resume(initial.session, initial.converted); },
+    promptResume: () => { if (initial?.session) promptResume(initial.session, initial.converted); },
     restart: () => {
       latest.current = null;
       setSession(null);

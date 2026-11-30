@@ -1,0 +1,211 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Practice } from "../../src/lib/db";
+import { createTarget } from "../../src/lib/target-settings";
+import { draft, records, seedDraft, storedDraft } from "./helpers";
+
+const hit = { id: "1:1", status: "hit" as const, x: 0, y: 0, ringId: "ring-1", score: 10 };
+const miss = { id: "1:2", status: "miss" as const, x: 1.2, y: 0 };
+const practiceDraft = { ...draft, mode: "practice", arrowCount: undefined };
+const savedPractice: Practice = {
+  id: 1,
+  mode: "practice",
+  schemaVersion: 2,
+  sessionId: draft.sessionId,
+  title: "Latihan bebas",
+  distance: 18,
+  createdAt: new Date(),
+  endCount: 2,
+  targetSnapshot: createTarget([10, 5]),
+  targetScores: [10, 5],
+  ends: [[hit, miss], [
+    { ...hit, id: "2:1" }, { ...miss, id: "2:2" }, { ...hit, id: "2:3" },
+  ]],
+  userScores: [[10, 0], [10, 0, 10]],
+};
+
+async function storePractice(page: Page, practice: Practice) {
+  await page.evaluate((record) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("ArcherScoreDB");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction("practices", "readwrite");
+      transaction.objectStore("practices").put(record);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+    };
+  }), practice);
+}
+
+test("history and share use the actual arrow counts from a completed practice", async ({ page }) => {
+  await page.goto("/history");
+  await expect(page.getByRole("heading", { name: "Belum Ada Riwayat" })).toBeVisible();
+  await storePractice(page, savedPractice);
+
+  await page.reload();
+  const row = page.getByRole("link", { name: "Lihat detail Latihan bebas" });
+  await expect(row).toContainText("2 rambahan · 5 panah");
+  await expect(row).toContainText("30 / 50");
+  await expect(row).not.toContainText(/Lulus|Coba lagi/i);
+  await row.click();
+
+  const result = page.getByRole("region", { name: "Hasil Latihan" });
+  await expect(result).toContainText("60.0%");
+  await expect(result).not.toContainText(/Lulus|Coba lagi/i);
+  const ends = page.getByRole("region", { name: "Rincian Rambahan" });
+  await expect(ends.getByRole("article").nth(0)).toContainText("10 / 20");
+  await expect(ends.getByRole("article").nth(1)).toContainText("20 / 30");
+
+  await result.getByRole("link", { name: "Bagikan Hasil" }).click();
+  const poster = page.getByRole("img", { name: "Poster Latihan bebas" });
+  await expect(poster).toHaveAccessibleDescription(/Skor 30 dari 50.*2 rambahan, 5 panah/);
+
+  await storePractice(page, { ...savedPractice, userScores: [[5, 0], [10, 0, 10]] });
+  await page.goto("/history?id=1");
+  await expect(page.getByRole("heading", { name: "Gagal Memuat Riwayat" })).toBeVisible();
+});
+
+function deleteArrow(page: Page, position: number) {
+  return page.getByRole("button", { name: `Hapus panah ${position}`, exact: true });
+}
+
+function finishPractice(page: Page) {
+  return page.getByRole("button", { name: "Selesai Latihan", exact: true });
+}
+
+async function resumePractice(page: Page) {
+  const resume = page.getByRole("dialog", { name: "Lanjutkan latihan?" });
+  await resume.getByRole("button", { name: "Lanjutkan", exact: true }).click();
+}
+
+test.describe("short touchscreen", () => {
+  test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true });
+
+  test("practice starts with five arrows and supports adding and deleting a shot", async ({ page }) => {
+    await page.goto("/");
+    const sessionName = page.getByLabel("Nama sesi (opsional)");
+    await expect(page.getByRole("radio", { name: "Scoring" })).toBeChecked();
+    await expect(page.getByRole("group", { name: "Panah per rambahan" })).toBeVisible();
+    await expect(sessionName).toHaveAttribute("placeholder", /^Scoring 8 m · /);
+    await page.getByRole("radio", { name: "Latihan" }).check();
+
+    await expect(page.getByLabel("Jarak (meter)")).toBeVisible();
+    await expect(sessionName).toBeVisible();
+    await expect(sessionName).toHaveAttribute("placeholder", /^Latihan 8 m · /);
+    await expect(page.getByRole("group", { name: "Panah per rambahan" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Skor maksimal" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Mulai latihan" }).click();
+
+    const slots = page.locator("[data-slot-id]");
+    const board = page.getByTestId("scoring-box");
+    await expect(slots).toHaveCount(5);
+    await expect(finishPractice(page)).toBeDisabled();
+    await page.getByRole("button", { name: "Tambah panah", exact: true }).press("Enter");
+    await expect(slots).toHaveCount(6);
+
+    await board.press("Enter");
+    const marker = board.locator("[data-arrow-id]");
+    await expect(marker).toHaveCount(1);
+    await expect(page.getByTestId("end-subtotal")).not.toHaveText("0");
+    await deleteArrow(page, 6).tap();
+
+    await expect(slots).toHaveCount(5);
+    await expect(marker).toHaveCount(0);
+    await expect(page.getByTestId("end-subtotal")).toHaveText("0");
+    for (let position = 5; position > 1; position--) await deleteArrow(page, position).tap();
+    await expect(deleteArrow(page, 1)).toBeDisabled();
+  });
+});
+
+test("practice keeps each end count and omits a trailing end after clearing its shots", async ({ page }) => {
+  await seedDraft(page, practiceDraft);
+  await resumePractice(page);
+
+  const next = page.getByRole("button", { name: "Lanjutkan", exact: true });
+  const back = page.getByRole("button", { name: "Kembali", exact: true });
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "endSession") {
+        Storage.prototype.setItem = write;
+        throw new DOMException("Synthetic write failure", "QuotaExceededError");
+      }
+      write.call(this, key, value);
+    };
+  });
+
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Rambahan 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Gagal menyimpan draft");
+  expect((await storedDraft(page)).ends).toHaveLength(1);
+  await page.getByRole("button", { name: "Coba simpan draft lagi" }).click();
+  expect((await storedDraft(page)).ends.map((end: unknown[]) => end.length)).toEqual([2, 2]);
+
+  await back.click();
+  await deleteArrow(page, 2).click();
+  await next.click();
+  expect((await storedDraft(page)).ends.map((end: unknown[]) => end.length)).toEqual([1, 2]);
+  await page.reload();
+  await resumePractice(page);
+  await expect(page.getByRole("heading", { name: "Rambahan 2", exact: true })).toBeVisible();
+
+  await page.getByTestId("scoring-box").press("Enter");
+  await expect(next).toBeDisabled();
+  await expect(finishPractice(page)).toBeDisabled();
+  await page.getByRole("button", { name: /^Panah 1, Skor/ }).click();
+  await page.getByRole("button", { name: "Cabut", exact: true }).click();
+  await expect(finishPractice(page)).toBeEnabled();
+
+  await finishPractice(page).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Selesai", exact: true }).click();
+  const result = page.getByRole("region", { name: "Hasil Latihan" });
+  await expect(result).toBeVisible();
+  await expect(result).not.toContainText(/Lulus|Coba lagi/i);
+  expect((await records(page)).practices).toMatchObject([{ mode: "practice", endCount: 1, userScores: [[6]] }]);
+  expect(await storedDraft(page)).toBeNull();
+});
+
+test("a forced finish with an incomplete earlier end warns and opens that end", async ({ page }) => {
+  const empty = { id: "1:1", status: "empty" };
+  const ends = [[empty, draft.ends[0][1]], [{ ...draft.ends[0][0], id: "2:1" }]];
+  await seedDraft(page, { ...practiceDraft, endCount: 2, currentEnd: 2, ends });
+  await resumePractice(page);
+
+  const next = page.getByRole("button", { name: "Lanjutkan", exact: true });
+  await expect(next).toBeDisabled();
+  await expect(finishPractice(page)).toBeDisabled();
+
+  await page.locator("form.scoring-session").dispatchEvent("submit");
+  const alert = page.getByRole("dialog", { name: "Rambahan belum lengkap" });
+  await expect(alert).toContainText("rambahan 1");
+  expect((await storedDraft(page)).currentEnd).toBe(1);
+  expect(await records(page)).toEqual({ practices: [], receipts: [] });
+  await alert.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("heading", { name: "Rambahan 1", exact: true })).toBeVisible();
+
+  await deleteArrow(page, 1).click();
+  await expect(next).toBeEnabled();
+  await expect(finishPractice(page)).toBeEnabled();
+});
+
+test("scoring requires earlier ends before allowing advancement and finish", async ({ page }) => {
+  const first = [{ id: "1:1", status: "empty" }, draft.ends[0][1]];
+  const second = draft.ends[0].map((entry, index) => ({ ...entry, id: `2:${index + 1}` }));
+  const third = draft.ends[0].map((entry, index) => ({ ...entry, id: `3:${index + 1}` }));
+  await seedDraft(page, { ...draft, endCount: 3, currentEnd: 2, ends: [first, second, third] });
+  await page.getByRole("dialog", { name: "Lanjutkan skoring?" }).getByRole("button", { name: "Lanjutkan" }).click();
+
+  const next = page.getByRole("button", { name: "Lanjut", exact: true });
+  await expect(next).toBeDisabled();
+  await page.getByRole("button", { name: "Kembali", exact: true }).click();
+  await expect(next).toBeDisabled();
+  await page.getByTestId("scoring-box").press("Enter");
+
+  await next.click();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Rambahan 3 dari 3" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("main").getByRole("button", { name: "Selesai", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Selesai", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Hasil Latihan" })).toContainText("Batas lulus 50%");
+});

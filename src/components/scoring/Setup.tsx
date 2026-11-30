@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { SetupDraft } from "@/types/target-session";
+import type { SessionMode, SetupDraft } from "@/types/target-session";
 import type { TargetConfig } from "@/types/target";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { isValidDistance } from "@/lib/practice-validation";
@@ -14,10 +14,37 @@ export interface SetupProps {
   target: TargetConfig;
   disabled: boolean;
   onEdit: (setup: SetupDraft) => void;
-  onStart: () => void;
+  onStart: (mode: SessionMode) => void;
+}
+
+function SetupCounts({ setup, onEdit }: Pick<SetupProps, "setup" | "onEdit">) {
+  return (
+    <div className="setup-counts">
+      {([
+        { key: "endCount", label: "rambahan", heading: "Rambahan", max: 20 },
+        { key: "arrowCount", label: "panah", heading: "Panah per rambahan", max: 12 },
+      ] as const).map(({ key, label, heading, max }) => (
+        <div key={key} className="setup-count" role="group" aria-label={heading}>
+          <span>{heading}</span>
+          <div className="setup-stepper">
+            <button
+              type="button" aria-label={`Kurangi ${label}`} disabled={setup[key] <= 1}
+              onClick={() => onEdit({ ...setup, [key]: setup[key] - 1 })}
+            >−</button>
+            <output aria-label={heading}>{setup[key]}</output>
+            <button
+              type="button" aria-label={`Tambah ${label}`} disabled={setup[key] >= max}
+              onClick={() => onEdit({ ...setup, [key]: setup[key] + 1 })}
+            >+</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function Setup({ setup, target, disabled, onEdit, onStart }: SetupProps) {
+  const [mode, setMode] = useState<SessionMode>("scoring");
   const [distanceError, setDistanceError] = useState(false);
   const [date] = useState(() => new Date());
   const highest = Math.max(...target.rings.map((ring) => ring.score));
@@ -27,7 +54,7 @@ export function Setup({ setup, target, disabled, onEdit, onStart }: SetupProps) 
       className="scoring-setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (isValidSetupDraft(setup)) onStart();
+        if (isValidSetupDraft(setup)) onStart(mode);
       }}
     >
       <fieldset className="setup-layout" disabled={disabled}>
@@ -42,22 +69,42 @@ export function Setup({ setup, target, disabled, onEdit, onStart }: SetupProps) 
               <Link href="/setting">Ubah target <span aria-hidden="true">→</span></Link>
             </div>
           </div>
-          <div className="setup-maximum">
-            <div>
-              <h3>Skor maksimal</h3>
-              <p>
-                {isValidDistance(setup.distance) && `${setup.distance} m · `}
-                {setup.endCount} rambahan × {setup.arrowCount} panah
-              </p>
+          {mode === "scoring" && (
+            <div className="setup-maximum">
+              <div>
+                <h3>Skor maksimal</h3>
+                <p>
+                  {isValidDistance(setup.distance) && `${setup.distance} m · `}
+                  {setup.endCount} rambahan × {setup.arrowCount} panah
+                </p>
+              </div>
+              <strong>{(highest * setup.arrowCount * setup.endCount).toLocaleString("id-ID")}</strong>
             </div>
-            <strong>{(highest * setup.arrowCount * setup.endCount).toLocaleString("id-ID")}</strong>
-          </div>
+          )}
           <button className="scoring-primary scoring-start" type="submit">
             Mulai latihan <span aria-hidden="true">→</span>
           </button>
         </section>
 
         <div className="setup-fields">
+          <fieldset className="flex items-center gap-2">
+            <legend className="mb-1 text-sm font-semibold">Mode</legend>
+            {([["scoring", "Scoring"], ["practice", "Latihan"]] as const).map(([value, label]) => (
+              <label
+                key={value}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line
+                  bg-surface px-3 has-checked:border-primary has-checked:bg-primary-soft"
+              >
+                <input
+                  type="radio" name="mode" value={value}
+                  className="accent-primary"
+                  checked={mode === value} onChange={() => setMode(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+
           <div>
             <label className="scoring-field">
               Jarak (meter)
@@ -88,33 +135,13 @@ export function Setup({ setup, target, disabled, onEdit, onStart }: SetupProps) 
             </div>
           </div>
 
-          <div className="setup-counts">
-            {([
-              { key: "endCount", label: "rambahan", heading: "Rambahan", max: 20 },
-              { key: "arrowCount", label: "panah", heading: "Panah per rambahan", max: 12 },
-            ] as const).map(({ key, label, heading, max }) => (
-              <div key={key} className="setup-count" role="group" aria-label={heading}>
-                <span>{heading}</span>
-                <div className="setup-stepper">
-                  <button
-                    type="button" aria-label={`Kurangi ${label}`} disabled={setup[key] <= 1}
-                    onClick={() => onEdit({ ...setup, [key]: setup[key] - 1 })}
-                  >−</button>
-                  <output aria-label={heading}>{setup[key]}</output>
-                  <button
-                    type="button" aria-label={`Tambah ${label}`} disabled={setup[key] >= max}
-                    onClick={() => onEdit({ ...setup, [key]: setup[key] + 1 })}
-                  >+</button>
-                </div>
-              </div>
-            ))}
-          </div>
+          {mode === "scoring" && <SetupCounts setup={setup} onEdit={onEdit} />}
 
           <label className="scoring-field">
             Nama sesi (opsional)
             <input
               value={setup.title}
-              placeholder={getPracticeTitle({ distance: setup.distance, createdAt: date })}
+              placeholder={getPracticeTitle({ distance: setup.distance, createdAt: date }, mode)}
               onChange={(event) => onEdit({ ...setup, title: event.target.value })}
             />
           </label>

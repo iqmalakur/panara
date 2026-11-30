@@ -1,13 +1,12 @@
 import Dexie, { Table } from "dexie";
 import type { TargetConfig } from "../types/target";
-import type { ArrowEntry } from "../types/target-session";
+import type { ArrowEntry, SessionArrowCount } from "../types/target-session";
 import { completeEnd, isValidTargetSession, scoreProjection } from "./target-session";
 
-export interface Practice {
+export type Practice = SessionArrowCount & {
   id?: number;
   createdAt: Date;
   endCount: number;
-  arrowCount: number;
   targetScores: number[];
   userScores: number[][];
   title?: string;
@@ -17,10 +16,11 @@ export interface Practice {
   schemaVersion?: 2;
   targetSnapshot?: TargetConfig;
   ends?: ArrowEntry[][];
-}
+};
 
 function validatePractice(practice: Practice) {
-  if (practice.schemaVersion === undefined
+  if ((practice.mode === undefined || practice.mode === "scoring")
+    && practice.schemaVersion === undefined
     && practice.targetSnapshot === undefined && practice.ends === undefined) return practice;
 
   const session = {

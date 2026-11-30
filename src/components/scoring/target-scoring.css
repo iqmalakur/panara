@@ -97,7 +97,13 @@ html:has(.scoring-navigation) {
   scroll-padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 4.5rem);
 }
 
+html:has(.practice-navigation) {
+  scroll-padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 7.5rem);
+}
+
 .scoring-navigation {
+  display: grid;
+  gap: 6px;
   position: sticky;
   z-index: 10;
   bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 8px);

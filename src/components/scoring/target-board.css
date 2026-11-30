@@ -191,6 +191,34 @@
   background: #e5dcb51c;
 }
 
+.arrow-slot-wrap {
+  position: relative;
+  display: flex;
+  flex: 0 0 60px;
+  min-width: 0;
+}
+
+.scoring-main .delete-arrow-slot {
+  position: absolute;
+  z-index: 4;
+  inset: 2px 2px auto auto;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  border-color: var(--scorecard-muted);
+  color: var(--on-scorecard);
+  background: var(--scorecard);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.scoring-main .add-arrow-slot {
+  border: 2px dotted var(--scorecard-muted);
+  font-size: 1.75rem;
+}
+
 .arrow-dock :focus-visible {
   outline-color: var(--accent);
 }

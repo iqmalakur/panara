@@ -1,16 +1,13 @@
-import { calculateScore } from "@/lib/score";
+import { calculateScore, type PracticeScores } from "@/lib/score";
 
 export interface ResultProps {
-  targetScores: number[];
-  userScores: number[][];
-  arrowCount: number;
-  endCount: number;
+  practice: PracticeScores;
   minimumPassedScore?: number;
 }
 
 export function Result({
   minimumPassedScore = 50,
-  ...practice
+  practice,
 }: ResultProps) {
   const { maxScore, totalScore, percentage, isPassed } = calculateScore(
     practice,
@@ -47,16 +44,20 @@ export function Result({
             <strong className="text-base font-bold text-ink tabular-nums">{percentage.toFixed(1)}%</strong>
             {" dari skor maksimal"}
           </p>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-            isPassed ? "bg-primary-soft text-primary" : "bg-surface-muted text-ink"
-          }`}>
-            {isPassed ? "Lulus" : "Coba lagi"}
-          </span>
+          {isPassed !== null && (
+            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+              isPassed ? "bg-primary-soft text-primary" : "bg-surface-muted text-ink"
+            }`}>
+              {isPassed ? "Lulus" : "Coba lagi"}
+            </span>
+          )}
         </div>
         <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-surface-muted">
           <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
-        <p className="mt-2 text-xs text-ink-muted">Batas lulus {minimumPassedScore}%</p>
+        {isPassed !== null && (
+          <p className="mt-2 text-xs text-ink-muted">Batas lulus {minimumPassedScore}%</p>
+        )}
       </div>
     </div>
   );

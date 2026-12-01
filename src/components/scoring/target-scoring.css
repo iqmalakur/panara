@@ -464,6 +464,10 @@ html:has(.practice-navigation) {
     padding: 16px;
   }
 
+  .setup-target {
+    margin-block-end: 12px;
+  }
+
   .setup-fields {
     grid-column: 1;
     grid-row: 1;

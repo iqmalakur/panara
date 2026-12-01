@@ -73,6 +73,26 @@ test.describe("short phone scoring", () => {
   });
 });
 
+test("active scoring totals include misses and carry across ends", async ({ page }) => {
+  await emptySession(page, 2, 2);
+  const summary = page.locator(".session-heading");
+  await expect(summary).toContainText("0 panah tercatat · Skor total 0");
+
+  await placeArrow(page);
+  await placeArrow(page, 1.2, 0);
+  await expect(summary).toContainText("2 panah tercatat · Skor total 6");
+
+  await page.getByRole("button", { name: "Lanjut", exact: true }).click();
+  await expect(summary).toContainText("2 panah tercatat · Skor total 6");
+  await placeArrow(page);
+  await expect(summary).toContainText("3 panah tercatat · Skor total 12");
+
+  await page.getByRole("button", { name: "Reset rambahan", exact: true }).click();
+  const reset = page.getByRole("dialog", { name: "Reset rambahan ini?" });
+  await reset.getByRole("button", { name: "Reset rambahan", exact: true }).click();
+  await expect(summary).toContainText("2 panah tercatat · Skor total 6");
+});
+
 test("hold shows exact aim feedback; box exit stays canceled; spatial misses survive reload", async ({ page }) => {
   await emptySession(page);
   const box = page.getByTestId("scoring-box");

@@ -99,18 +99,22 @@ test.describe("short touchscreen", () => {
     const slots = page.locator("[data-slot-id]");
     const board = page.getByTestId("scoring-box");
     await expect(slots).toHaveCount(5);
+    await expect(page.getByText("0 panah tercatat", { exact: true })).toBeVisible();
     await expect(finishPractice(page)).toBeDisabled();
     await page.getByRole("button", { name: "Tambah panah", exact: true }).press("Enter");
     await expect(slots).toHaveCount(6);
+    await expect(page.getByText("0 panah tercatat", { exact: true })).toBeVisible();
 
     await board.press("Enter");
     const marker = board.locator("[data-arrow-id]");
     await expect(marker).toHaveCount(1);
+    await expect(page.getByText("1 panah tercatat", { exact: true })).toBeVisible();
     await expect(page.getByTestId("end-subtotal")).not.toHaveText("0");
     await deleteArrow(page, 6).tap();
 
     await expect(slots).toHaveCount(5);
     await expect(marker).toHaveCount(0);
+    await expect(page.getByText("0 panah tercatat", { exact: true })).toBeVisible();
     await expect(page.getByTestId("end-subtotal")).toHaveText("0");
     for (let position = 5; position > 1; position--) await deleteArrow(page, position).tap();
     await expect(deleteArrow(page, 1)).toBeDisabled();

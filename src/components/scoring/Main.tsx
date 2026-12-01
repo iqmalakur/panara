@@ -6,7 +6,7 @@ import { Alert } from "@/components/Alert";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PracticeEnds, PracticeResult } from "@/components/PracticeDetails";
 import { useScoringNavigationGuard } from "@/components/layout/ScoringNavigation";
-import { completeEnd, finishEndCount, firstIncompleteEnd } from "@/lib/target-session";
+import { completeEnd, entryScore, finishEndCount, firstIncompleteEnd } from "@/lib/target-session";
 import { Setup } from "./Setup";
 import { End } from "./End";
 import { useScoringBack } from "./useScoringBack";
@@ -51,6 +51,8 @@ function SessionScreen({
   const canAdvance = !incomplete || incomplete > session.currentEnd;
   const canFinish = !incomplete || incomplete > finishEndCount(session);
   const finalScoringEnd = !isPractice && session.currentEnd === session.endCount;
+  const recorded = session.ends.flat().filter((entry) => entry.status !== "empty");
+  const totalScore = recorded.reduce((sum, entry) => sum + entryScore(entry), 0);
 
   return (
     <form
@@ -65,6 +67,10 @@ function SessionScreen({
       <header className="session-heading">
         <p>Latihan · {session.distance} m</p>
         <h1>Rambahan {session.currentEnd}{!isPractice && ` dari ${session.endCount}`}</h1>
+        <p>
+          {recorded.length.toLocaleString("id-ID")} panah tercatat
+          {!isPractice && ` · Skor total ${totalScore.toLocaleString("id-ID")}`}
+        </p>
         {!isPractice && (
           <progress
             aria-label="Rambahan lengkap"

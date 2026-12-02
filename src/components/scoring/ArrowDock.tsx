@@ -1,6 +1,8 @@
+import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { ArrowEntry } from "@/types/target-session";
 import { entryLabel } from "@/lib/target-session";
+import arrowPlaceholder from "./petung-arrow-placeholder.png";
 
 interface ArrowDockProps {
   entries: ArrowEntry[];
@@ -59,9 +61,17 @@ export function ArrowDock({
               disabled={disabled}
               onClick={() => onSelect(index)}
             >
-              {entry.status === "empty"
-                ? <span className="dock-arrow-fallback" aria-hidden="true">↑</span>
-                : <span className="dock-used-score">{entry.status === "miss" ? "M" : entry.score}</span>}
+              {entry.status === "empty" ? (
+                <Image
+                  src={arrowPlaceholder}
+                  alt=""
+                  className="dock-arrow-fallback"
+                  loading="eager"
+                  unoptimized
+                />
+              ) : (
+                <span className="dock-used-score">{entry.status === "miss" ? "M" : entry.score}</span>
+              )}
               <span className="arrow-slot-caption">
                 <b>{index + 1}</b>
                 <span>{entry.status === "empty" ? "Siap" : entry.status === "miss" ? "Miss" : "Tercatat"}</span>

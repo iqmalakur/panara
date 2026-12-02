@@ -158,4 +158,9 @@ test("the offline status page can open Practice before its first visit", async (
   await expect(page.getByRole("heading", { name: "Siapkan latihan" })).toBeVisible();
   await page.getByRole("button", { name: "Mulai latihan" }).click();
   await expect(page.getByRole("heading", { name: /Rambahan 1 dari/ })).toBeVisible();
+
+  const slot = page.getByRole("button", { name: "Panah 1, Belum dipasang", exact: true });
+  const placeholder = slot.locator("img");
+  await expect.poll(() => placeholder.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
 });

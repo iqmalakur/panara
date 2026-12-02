@@ -328,7 +328,7 @@ test("keyboard entry and reduced motion complete a session without numeric input
   await expect(page.getByRole("heading", { name: "Hasil Latihan", exact: true })).toBeVisible();
 });
 
-test("unavailable WebGL retains target input and numbered arrow controls", async ({ page }) => {
+test("unavailable WebGL uses the PNG while keeping target input usable", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type, ...args) {
@@ -336,8 +336,17 @@ test("unavailable WebGL retains target input and numbered arrow controls", async
     } as typeof original;
   });
   await emptySession(page, 1);
+  const slot = page.getByRole("button", { name: "Panah 1, Belum dipasang", exact: true });
+  const placeholder = slot.locator("img");
+
+  await expect(placeholder).toBeVisible();
+  await expect(placeholder).toHaveAttribute("src", /\.png$/);
+  await expect.poll(() => placeholder.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+
   await placeArrow(page);
 
+  await expect(placeholder).toHaveCount(0);
   await expect(page.getByTestId("total-score")).toHaveText("6");
   await expect(page.getByRole("button", { name: "Panah 1, Skor 6", exact: true })).toBeVisible();
   await expect(page.getByTestId("scoring-box").locator("[data-arrow-id]")).toHaveCount(1);

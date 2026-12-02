@@ -365,6 +365,43 @@ html:has(.practice-navigation) {
   background: var(--accent);
 }
 
+.session-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink-muted);
+  background: var(--line);
+}
+
+.session-summary > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 4px;
+  background: var(--surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.session-summary dt {
+  grid-row: 2;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.session-summary dd {
+  grid-row: 1;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
 .target-editor-layout {
   display: grid;
   align-items: start;

@@ -34,7 +34,10 @@ export function ArrowDock({
       <div className="arrow-dock-label">
         <div>
           <h2>Daftar panah</h2>
-          <p>{entries.filter((entry) => entry.status === "empty").length} tersedia</p>
+          <p>
+            Panah terpilih {selected + 1}/{entries.length}
+            {` · ${entries.filter((entry) => entry.status === "empty").length} tersedia`}
+          </p>
         </div>
         <button
           type="button"

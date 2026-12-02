@@ -52,6 +52,7 @@ function SessionScreen({
   const canFinish = !incomplete || incomplete > finishEndCount(session);
   const finalScoringEnd = !isPractice && session.currentEnd === session.endCount;
   const recorded = session.ends.flat().filter((entry) => entry.status !== "empty");
+  const subtotal = entries.reduce((sum, entry) => sum + entryScore(entry), 0);
   const totalScore = recorded.reduce((sum, entry) => sum + entryScore(entry), 0);
 
   return (
@@ -67,10 +68,6 @@ function SessionScreen({
       <header className="session-heading">
         <p>Latihan · {session.distance} m</p>
         <h1>Rambahan {session.currentEnd}{!isPractice && ` dari ${session.endCount}`}</h1>
-        <p>
-          {recorded.length.toLocaleString("id-ID")} panah tercatat
-          {!isPractice && ` · Skor total ${totalScore.toLocaleString("id-ID")}`}
-        </p>
         {!isPractice && (
           <progress
             aria-label="Rambahan lengkap"
@@ -80,6 +77,20 @@ function SessionScreen({
         )}
       </header>
       <fieldset disabled={scoring.pending}>
+        <dl className="session-summary">
+          <div>
+            <dt>Panah tercatat</dt>
+            <dd data-testid="recorded-arrows">{recorded.length.toLocaleString("id-ID")}</dd>
+          </div>
+          <div>
+            <dt>Subtotal</dt>
+            <dd data-testid="end-subtotal">{subtotal.toLocaleString("id-ID")}</dd>
+          </div>
+          <div>
+            <dt>Skor total</dt>
+            <dd data-testid="total-score">{totalScore.toLocaleString("id-ID")}</dd>
+          </div>
+        </dl>
         <End
           key={session.currentEnd}
           entries={entries} target={session.targetSnapshot} allowSlotChanges={isPractice}

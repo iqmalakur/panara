@@ -14,6 +14,7 @@ test.describe("short phone scoring", () => {
 
   test("session actions stay reachable on a short phone with hidden tabs", async ({ page }) => {
     await emptySession(page, 1, 2);
+    const summary = page.locator(".session-summary");
     const box = page.getByTestId("scoring-box");
     const next = page.getByRole("button", { name: "Lanjut", exact: true });
     const back = page.getByRole("button", { name: "Kembali", exact: true });
@@ -37,6 +38,21 @@ test.describe("short phone scoring", () => {
 
     await expect(tabs).toBeHidden();
     await expect(next).toBeDisabled();
+    await expect(summary).toBeInViewport({ ratio: 1 });
+
+    const labelBounds = await summary.getByRole("term").evaluateAll((labels) =>
+      labels.map((label) => {
+        const { top, bottom } = label.getBoundingClientRect();
+        return { top, bottom };
+      }));
+    const valueBottoms = await summary.getByRole("definition").evaluateAll((values) =>
+      values.map((value) => value.getBoundingClientRect().bottom));
+
+    expect(labelBounds).toHaveLength(3);
+    expect(valueBottoms).toHaveLength(3);
+    expect(new Set(labelBounds.map(({ top }) => top)).size).toBe(1);
+    expect(new Set(labelBounds.map(({ bottom }) => bottom)).size).toBe(1);
+    expect(Math.max(...valueBottoms)).toBeLessThan(labelBounds[0].top);
     await expect.poll(async () => {
       const board = (await box.boundingBox())!;
       const bar = (await actions.boundingBox())!;
@@ -73,24 +89,49 @@ test.describe("short phone scoring", () => {
   });
 });
 
-test("active scoring totals include misses and carry across ends", async ({ page }) => {
+test("active scoring shows the current subtotal and tracks session totals across ends", async ({ page }) => {
   await emptySession(page, 2, 2);
-  const summary = page.locator(".session-heading");
-  await expect(summary).toContainText("0 panah tercatat · Skor total 0");
+  const summary = page.locator(".session-summary");
+  const recorded = summary.getByTestId("recorded-arrows");
+  const subtotal = summary.getByTestId("end-subtotal");
+  const score = summary.getByTestId("total-score");
+
+  await expect(summary.getByRole("term")).toHaveText(["Panah tercatat", "Subtotal", "Skor total"]);
+  await expect(recorded).toHaveText("0");
+  await expect(subtotal).toHaveText("0");
+  await expect(score).toHaveText("0");
 
   await placeArrow(page);
   await placeArrow(page, 1.2, 0);
-  await expect(summary).toContainText("2 panah tercatat · Skor total 6");
+
+  await expect(recorded).toHaveText("2");
+  await expect(subtotal).toHaveText("6");
+  await expect(score).toHaveText("6");
 
   await page.getByRole("button", { name: "Lanjut", exact: true }).click();
-  await expect(summary).toContainText("2 panah tercatat · Skor total 6");
+
+  await expect(recorded).toHaveText("2");
+  await expect(subtotal).toHaveText("0");
+  await expect(score).toHaveText("6");
+
   await placeArrow(page);
-  await expect(summary).toContainText("3 panah tercatat · Skor total 12");
+
+  await expect(recorded).toHaveText("3");
+  await expect(subtotal).toHaveText("6");
+  await expect(score).toHaveText("12");
 
   await page.getByRole("button", { name: "Reset rambahan", exact: true }).click();
   const reset = page.getByRole("dialog", { name: "Reset rambahan ini?" });
   await reset.getByRole("button", { name: "Reset rambahan", exact: true }).click();
-  await expect(summary).toContainText("2 panah tercatat · Skor total 6");
+
+  await expect(recorded).toHaveText("2");
+  await expect(subtotal).toHaveText("0");
+  await expect(score).toHaveText("6");
+
+  await page.getByRole("button", { name: "Kembali", exact: true }).click();
+
+  await expect(subtotal).toHaveText("6");
+  await expect(score).toHaveText("6");
 });
 
 test("hold shows exact aim feedback; box exit stays canceled; spatial misses survive reload", async ({ page }) => {
@@ -143,16 +184,18 @@ test("board taps place overlapping arrows while selection is confined to Panahmu
 
   expect((await storedDraft(page)).ends[0].map((entry: { status: string }) => entry.status))
     .toEqual(["hit", "empty", "empty"]);
-  await expect(page.getByTestId("end-subtotal")).toHaveText("6");
+  await expect(page.getByTestId("total-score")).toHaveText("6");
   await box.click({ position: center });
 
   expect((await storedDraft(page)).ends[0].map((entry: { status: string }) => entry.status))
     .toEqual(["hit", "hit", "empty"]);
   const dock = page.getByRole("region", { name: "Panahmu", exact: true });
+  await expect(dock.getByText("Panah terpilih 3/3 · 1 tersedia")).toBeVisible();
   await expect(dock.getByRole("button", { name: "Panah 3, Belum dipasang", exact: true }))
     .toHaveAttribute("aria-pressed", "true");
 
   await dock.getByRole("button", { name: "Panah 1, Skor 6", exact: true }).click();
+  await expect(dock.getByText("Panah terpilih 1/3 · 1 tersedia")).toBeVisible();
   const selected = await storedDraft(page);
   await box.click({ position: center });
   await expect(dock.getByRole("button", { name: "Panah 1, Skor 6", exact: true }))
@@ -165,7 +208,7 @@ test("board taps place overlapping arrows while selection is confined to Panahmu
   const saved = await storedDraft(page);
   expect(saved.ends[0][2]).toMatchObject({ status: "miss" });
   expect(saved.ends[0][2].x).toBeCloseTo(1.2, 3);
-  await expect(page.getByTestId("end-subtotal")).toHaveText("12");
+  await expect(page.getByTestId("total-score")).toHaveText("12");
 });
 
 test("grouped arrows support selection, removal, reset cancellation, and end isolation", async ({ page }) => {
@@ -195,7 +238,7 @@ test("grouped arrows support selection, removal, reset cancellation, and end iso
   saved = await storedDraft(page);
   expect(saved.ends[0].every((entry: { status: string }) => entry.status === "empty")).toBe(true);
   expect(saved.ends[1]).toEqual(emptyEnds({ endCount: 2, arrowCount: 3 })[1]);
-  await expect(page.getByTestId("end-subtotal")).toHaveText("0");
+  await expect(page.getByTestId("total-score")).toHaveText("0");
   await expect(page.getByText("3 tersedia")).toBeVisible();
   await expect(page.getByTestId("scoring-box")).toBeFocused();
   await expect(page.getByRole("button", { name: "Panah 1, Belum dipasang", exact: true }))
@@ -295,7 +338,7 @@ test("unavailable WebGL retains target input and numbered arrow controls", async
   await emptySession(page, 1);
   await placeArrow(page);
 
-  await expect(page.getByTestId("end-subtotal")).toHaveText("6");
+  await expect(page.getByTestId("total-score")).toHaveText("6");
   await expect(page.getByRole("button", { name: "Panah 1, Skor 6", exact: true })).toBeVisible();
   await expect(page.getByTestId("scoring-box").locator("[data-arrow-id]")).toHaveCount(1);
 });
@@ -315,7 +358,7 @@ test("draft write failure keeps the old draft and supports explicit retry", asyn
   });
   await placeArrow(page);
 
-  await expect(page.getByTestId("end-subtotal")).toHaveText("6");
+  await expect(page.getByTestId("total-score")).toHaveText("6");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Gagal menyimpan draft");
   expect(await storedDraft(page)).toEqual(before);
   await page.evaluate(() => { (window as typeof window & { failDraft?: boolean }).failDraft = false; });

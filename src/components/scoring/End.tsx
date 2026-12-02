@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { TargetConfig, TargetPoint } from "@/types/target";
 import type { ArrowEntry } from "@/types/target-session";
 import { classifyPoint } from "@/lib/target-geometry";
-import { entryLabel, entryScore } from "@/lib/target-session";
+import { entryLabel } from "@/lib/target-session";
 import { TargetBoard } from "./TargetBoard";
 import { AimOverlay } from "./AimOverlay";
 import { ArrowDock } from "./ArrowDock";
@@ -67,18 +67,6 @@ export function End({ target, entries, disabled, allowSlotChanges, onChange, onB
 
   return (
     <div className="target-end">
-      <div className="end-summary">
-        <div>
-          <span>Panah terpilih</span>
-          <strong>{selected + 1}/{entries.length}</strong>
-        </div>
-        <div>
-          <span>Subtotal</span>
-          <strong data-testid="end-subtotal">
-            {entries.reduce((sum, entry) => sum + entryScore(entry), 0)}
-          </strong>
-        </div>
-      </div>
       <div className="scoring-surface" ref={surface}>
         <div
           className={`target-input${aim?.phase === "canceled" ? " aim-canceled" : ""}`}

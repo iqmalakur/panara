@@ -76,8 +76,6 @@ export async function loadScoringState() {
     const restored = await restoreTargetSession(parsed, preferences);
     state.session = restored.session;
     state.converted = restored.converted;
-    const mode = restored.session.mode === "practice" ? "latihan" : "skoring";
-    state.message = `Sesi ${mode} tersimpan tersedia. Pilih lanjutkan atau buat sesi baru.`;
   } catch {
     state.restoreFailed = true;
     state.message = "Gagal memeriksa status draft. Draft tetap disimpan. Silakan periksa ulang.";

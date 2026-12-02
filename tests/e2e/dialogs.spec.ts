@@ -4,14 +4,37 @@ import { draft, fault, finish, holdWrites, installFaults, resume, seedDraft, sto
 test("resume Escape preserves the draft and can reopen the dialog", async ({ page }) => {
   await seedDraft(page);
   const dialog = page.getByRole("dialog", { name: "Lanjutkan skoring?" });
-  await expect(dialog).toHaveAccessibleDescription("Sesi skoring akan dilanjutkan dari rambahan terakhir.");
+  const notice = page.locator('main [role="alert"]');
+  const reopen = page.getByRole("button", { name: "Lanjutkan sesi tersimpan" });
+
+  await expect(dialog).toHaveAccessibleDescription(
+    "Sesi skoring akan dilanjutkan dari rambahan terakhir.",
+  );
   await expect(dialog.getByRole("button", { name: "Buat ulang sesi" })).toBeFocused();
+  await expect(notice).toHaveCount(0);
+
   await page.keyboard.press("Escape");
+
   await expect(dialog).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
+  await expect(reopen).toBeFocused();
   expect(await storedDraft(page)).toEqual(draft);
-  await page.getByRole("button", { name: "Lanjutkan sesi tersimpan" }).click();
+
+  await reopen.click();
+
   await expect(dialog).toBeVisible();
   await resume(page);
+});
+
+test("Buat ulang sesi discards the saved draft from the resume dialog", async ({ page }) => {
+  await seedDraft(page);
+  const dialog = page.getByRole("dialog", { name: "Lanjutkan skoring?" });
+
+  await dialog.getByRole("button", { name: "Buat ulang sesi" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mulai latihan" })).toBeEnabled();
+  expect(await storedDraft(page)).toBeNull();
 });
 
 test("confirmation contains keyboard focus and restores its trigger", async ({ page }) => {

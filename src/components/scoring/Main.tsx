@@ -145,11 +145,8 @@ function StorageMessages({ scoring }: { scoring: Scoring }) {
           {scoring.initial?.restoreFailed && (
             <button type="button" onClick={() => window.location.reload()}>Periksa ulang draft</button>
           )}
-          {scoring.initial?.blocked && (
+          {scoring.initial?.blocked && !scoring.initial.session && (
             <div className="scoring-actions">
-              {scoring.initial.session && (
-                <button type="button" onClick={scoring.promptResume}>Lanjutkan sesi tersimpan</button>
-              )}
               <button type="button" onClick={scoring.discard}>Buat sesi baru dan buang draft</button>
             </div>
           )}
@@ -173,6 +170,7 @@ export function Main() {
   const { session, result, dialog, initial } = scoring;
   const router = useRouter();
   const main = useRef<HTMLElement>(null);
+  const resumeButton = useRef<HTMLButtonElement>(null);
   const [aiming, setAiming] = useState(false);
 
   const goBack = () => {
@@ -236,6 +234,17 @@ export function Main() {
           <section className="scoring-setup-panel">
             <header className="scoring-page-heading">
               <h1>Siapkan latihan</h1>
+              {initial?.blocked && initial.session && (
+                <button
+                  ref={resumeButton}
+                  type="button"
+                  className="mt-2"
+                  hidden={Boolean(dialog)}
+                  onClick={scoring.promptResume}
+                >
+                  Lanjutkan sesi tersimpan
+                </button>
+              )}
             </header>
             <Setup
               setup={scoring.setup} target={scoring.target}
@@ -265,6 +274,7 @@ export function Main() {
       <Alert
         {...scoring.dialog} title={scoring.dialog?.title ?? ""}
         show={Boolean(scoring.dialog)} pending={scoring.pending}
+        fallbackFocusRef={resumeButton}
         onConfirm={scoring.confirm} onDismiss={scoring.closeDialog}
         onCancel={() => {
           if (scoring.pending) return;

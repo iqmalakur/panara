@@ -1,9 +1,9 @@
 import Dexie, { Table } from "dexie";
 import type { TargetConfig } from "../types/target";
-import type { ArrowEntry, SessionArrowCount } from "../types/target-session";
+import type { ArrowEntry, SessionModeFields } from "../types/target-session";
 import { completeEnd, isValidTargetSession, scoreProjection } from "./target-session";
 
-export type Practice = SessionArrowCount & {
+export type Practice = SessionModeFields & {
   id?: number;
   createdAt: Date;
   endCount: number;

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 import {
   createTarget, MAX_RING_SCORE, MAX_TARGET_NAME_LENGTH, TARGET_PRESETS,
@@ -71,10 +70,10 @@ export function TargetSettings() {
   }
 
   return (
-    <main className="target-settings-page">
-      <header className="scoring-page-heading">
-        <h1>Pengaturan target</h1>
-        <p>Atur target untuk latihan baru. Simpan sebagai preset jika ingin memilihnya lagi nanti.</p>
+    <section aria-labelledby="target-settings-heading">
+      <header className="mb-4">
+        <h2 className="text-lg font-bold" id="target-settings-heading">Pengaturan target</h2>
+        <p className="scoring-help">Atur target untuk latihan baru atau simpan konfigurasi sebagai preset.</p>
       </header>
 
       <div className="target-editor-layout">
@@ -83,7 +82,7 @@ export function TargetSettings() {
             <TargetBoard target={target} />
           </div>
           <div>
-            <h2>Pratinjau target</h2>
+            <h3>Pratinjau target</h3>
             <p>{target.rings.length} ring</p>
           </div>
         </section>
@@ -93,7 +92,7 @@ export function TargetSettings() {
           <form onSubmit={(event) => { event.preventDefault(); editor.useForPractice(); }}>
             <div className="scoring-toolbar">
               <div>
-                <h2>Ring target</h2>
+                <h3>Ring target</h3>
                 <p>Dari pusat ke luar, skor minimal 1.</p>
               </div>
               <button
@@ -114,18 +113,9 @@ export function TargetSettings() {
           </form>
           <PresetActions editor={editor} />
           {editor.message && <p role="status" className="scoring-notice">{editor.message}</p>}
-          <Link className="scoring-text-link" href="/">← Kembali ke latihan</Link>
         </div>
       </div>
-      <div className="flex flex-wrap gap-x-4">
-        <Link className="scoring-text-link" href="/arrow-preview">
-          Lihat model panah bambu petung →
-        </Link>
-        <Link className="scoring-text-link" href="/landing">
-          Tentang Panara
-        </Link>
-      </div>
-    </main>
+    </section>
   );
 }
 
@@ -136,7 +126,7 @@ function TargetChoices({ editor }: EditorProps) {
 
   return (
     <>
-      <h2>Pilihan target</h2>
+      <h3>Pilihan target</h3>
       <div className="target-presets" role="group" aria-label="Pilihan target">
         {TARGET_PRESETS.map((preset) => (
           <button

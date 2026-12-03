@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { finish, placeArrow, resume, storedDraft } from "./helpers";
 
 test("target editor validates positive scores and persists color and geometry", async ({ page }) => {
   await page.goto("/setting");
@@ -89,4 +90,62 @@ test("custom presets can be saved, copied, and updated independently of the acti
   await page.goto("/setting");
   await presets.selectOption({ label: "Indoor 30" });
   await expect(score).toHaveValue("30");
+});
+
+test("a scoring session keeps its pass threshold through resume and history", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/setting");
+  const settings = page.getByRole("region", { name: "Scoring", exact: true });
+  const threshold = settings.getByRole("spinbutton", { name: "Batas lulus (%)", exact: true });
+  const save = settings.getByRole("button", { name: "Simpan", exact: true });
+
+  await expect(page.getByRole("heading", { name: "Pengaturan", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pengaturan target", level: 2 })).toBeVisible();
+  await expect(threshold).toHaveValue("50");
+
+  await threshold.fill("101");
+  await expect(save).toBeDisabled();
+  await threshold.fill("75");
+  await save.click();
+  await expect(settings.getByRole("status")).toContainText("Batas lulus berhasil disimpan");
+  await page.reload();
+
+  await expect(threshold).toHaveValue("75");
+
+  await page.evaluate(() => localStorage.setItem("setup", JSON.stringify({
+    schemaVersion: 2, title: "Uji batas lulus", distance: 8, endCount: 1, arrowCount: 2,
+  })));
+  await page.getByRole("link", { name: "Kembali ke latihan" }).click();
+  await page.getByRole("button", { name: "Mulai latihan" }).click();
+
+  expect((await storedDraft(page)).minimumPassedScore).toBe(75);
+
+  const otherTab = await context.newPage();
+  await otherTab.goto("/setting");
+  const otherSettings = otherTab.getByRole("region", { name: "Scoring", exact: true });
+  await otherSettings.getByRole("spinbutton", { name: "Batas lulus (%)", exact: true }).fill("40");
+  await otherSettings.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(otherSettings.getByRole("status")).toContainText("berhasil disimpan");
+  await otherTab.close();
+
+  await page.reload();
+  await resume(page);
+  await placeArrow(page);
+  await placeArrow(page, 1.2, 0);
+  await finish(page);
+
+  const result = page.getByRole("region", { name: "Hasil Latihan" });
+  await expect(result).toContainText("50.0%");
+  await expect(result).toContainText("Batas lulus 75%");
+  await expect(result).toContainText("Coba lagi");
+
+  await page.goto("/history");
+  const historyItem = page.getByRole("link", { name: "Lihat detail Uji batas lulus" });
+  await expect(historyItem).toContainText("Coba lagi");
+  await historyItem.click();
+  await expect(page.getByText("Batas lulus 75%")).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mulai latihan" }).click();
+  expect((await storedDraft(page)).minimumPassedScore).toBe(40);
 });

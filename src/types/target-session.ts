@@ -19,11 +19,11 @@ export interface SetupDraft extends SessionSetup {
 
 export type SessionMode = "scoring" | "practice";
 
-export type SessionArrowCount =
-  | { mode?: "scoring"; arrowCount: number }
-  | { mode: "practice"; arrowCount?: never };
+export type SessionModeFields =
+  | { mode?: "scoring"; arrowCount: number; minimumPassedScore?: number }
+  | { mode: "practice"; arrowCount?: never; minimumPassedScore?: never };
 
-export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionArrowCount & {
+export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionModeFields & {
   sessionId: string;
   currentEnd: number;
   isStarted: true;

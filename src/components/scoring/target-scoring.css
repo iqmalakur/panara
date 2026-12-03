@@ -1,5 +1,5 @@
 .scoring-main,
-.target-settings-page {
+.settings-page {
   --scorecard: #203d2e;
   --on-scorecard: #f8f6eb;
   --scorecard-muted: #c4d3c3;
@@ -35,7 +35,7 @@
 }
 
 .scoring-main button,
-.target-settings-page button {
+.settings-page button {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -47,19 +47,19 @@
 }
 
 .scoring-main button:disabled,
-.target-settings-page button:disabled {
+.settings-page button:disabled {
   opacity: 0.48;
   cursor: default;
 }
 
 .scoring-main :focus-visible,
-.target-settings-page :focus-visible {
+.settings-page :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
 
 .scoring-main .scoring-primary,
-.target-settings-page .scoring-primary {
+.settings-page .scoring-primary {
   color: var(--on-primary);
   border-color: var(--primary);
   background: var(--primary);
@@ -423,8 +423,8 @@ html:has(.practice-navigation) {
   background: var(--surface);
 }
 
-.target-preview-panel h2,
-.target-editor h2 {
+.target-preview-panel h3,
+.target-editor h3 {
   font-size: 1rem;
   font-weight: 700;
 }
@@ -519,7 +519,7 @@ html:has(.practice-navigation) {
 
 @media (width >= 48rem) {
   .scoring-main,
-  .target-settings-page {
+  .settings-page {
     padding-top: 32px;
   }
 

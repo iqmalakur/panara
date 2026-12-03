@@ -1,4 +1,5 @@
 import { calculateScore, type PracticeScores } from "@/lib/score";
+import { DEFAULT_MINIMUM_PASSED_SCORE } from "@/lib/scoring-settings";
 
 export interface ResultProps {
   practice: PracticeScores;
@@ -6,8 +7,8 @@ export interface ResultProps {
 }
 
 export function Result({
-  minimumPassedScore = 50,
   practice,
+  minimumPassedScore = practice.minimumPassedScore ?? DEFAULT_MINIMUM_PASSED_SCORE,
 }: ResultProps) {
   const { maxScore, totalScore, percentage, isPassed } = calculateScore(
     practice,

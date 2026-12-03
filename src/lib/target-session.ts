@@ -1,11 +1,12 @@
 import type {
-  ArrowEntry, SessionArrowCount, SessionMode, SessionSetup, SetupDraft, TargetSession,
+  ArrowEntry, SessionMode, SessionModeFields, SessionSetup, SetupDraft, TargetSession,
 } from "../types/target-session";
 import type { TargetConfig } from "../types/target";
 import { classifyPoint } from "./target-geometry";
 import { createTarget, isRecord, isValidTarget } from "./target-settings";
 import { getSessionSetup, isValidDistance, isValidSession } from "./practice-validation";
 import { getSessionId } from "./practice-session";
+import { DEFAULT_MINIMUM_PASSED_SCORE, isValidMinimumPassedScore } from "./scoring-settings";
 
 export function validCounts(value: unknown): value is SessionSetup {
   return isRecord(value) && Number.isInteger(value.endCount)
@@ -29,7 +30,12 @@ function emptyEnd(endNumber: number, arrowCount: number): ArrowEntry[] {
   }));
 }
 
-export function createTargetSession(setup: SetupDraft, target: TargetConfig, mode: SessionMode): TargetSession {
+export function createTargetSession(
+  setup: SetupDraft,
+  target: TargetConfig,
+  mode: SessionMode,
+  minimumPassedScore = DEFAULT_MINIMUM_PASSED_SCORE,
+): TargetSession {
   const { endCount, arrowCount, ...metadata } = setup;
   const session = {
     ...metadata,
@@ -41,7 +47,7 @@ export function createTargetSession(setup: SetupDraft, target: TargetConfig, mod
 
   return mode === "practice"
     ? { ...session, mode, endCount: 1, ends: [emptyEnd(1, 5)] }
-    : { ...session, endCount, arrowCount, ends: emptyEnds(setup) };
+    : { ...session, endCount, arrowCount, minimumPassedScore, ends: emptyEnds(setup) };
 }
 
 export function entryScore(entry: ArrowEntry) {
@@ -55,12 +61,16 @@ export function entryLabel(entry: ArrowEntry) {
 }
 
 export function scoreProjection(session: TargetSession) {
-  const countFields: SessionArrowCount = session.mode === "practice"
+  const { minimumPassedScore } = session;
+  const modeFields: SessionModeFields = session.mode === "practice"
     ? { mode: session.mode }
-    : { arrowCount: session.arrowCount };
+    : {
+      arrowCount: session.arrowCount,
+      ...(minimumPassedScore === undefined ? {} : { minimumPassedScore }),
+    };
 
   return {
-    ...countFields,
+    ...modeFields,
     endCount: session.endCount,
     targetScores: session.targetSnapshot.rings.map((ring) => ring.score),
     userScores: session.ends.map((end) => end.map(entryScore)),
@@ -95,10 +105,11 @@ export function isValidTargetSession(value: unknown): value is TargetSession {
     || !isValidTarget(value.targetSnapshot)) return false;
 
   if (value.mode === "practice") {
-    if (value.arrowCount !== undefined) return false;
+    if (value.arrowCount !== undefined || value.minimumPassedScore !== undefined) return false;
   } else if ((value.mode !== undefined && value.mode !== "scoring") || !validCounts(value)) {
     return false;
   }
+  if (value.minimumPassedScore !== undefined && !isValidMinimumPassedScore(value.minimumPassedScore)) return false;
 
   const target = value.targetSnapshot;
   const ids = new Set<string>();

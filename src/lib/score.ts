@@ -1,5 +1,6 @@
 import type { Practice } from "./db";
-import type { SessionArrowCount } from "../types/target-session";
+import type { SessionModeFields } from "../types/target-session";
+import { DEFAULT_MINIMUM_PASSED_SCORE } from "./scoring-settings";
 
 export interface ScoreSummary {
   maxScore: number;
@@ -8,7 +9,7 @@ export interface ScoreSummary {
   isPassed: boolean | null;
 }
 
-export type PracticeScores = SessionArrowCount & Pick<Practice, "targetScores" | "userScores" | "endCount">;
+export type PracticeScores = SessionModeFields & Pick<Practice, "targetScores" | "userScores" | "endCount">;
 
 export function getTotalArrows(practice: PracticeScores) {
   return practice.mode === "practice"
@@ -18,7 +19,7 @@ export function getTotalArrows(practice: PracticeScores) {
 
 export function calculateScore(
   practice: PracticeScores,
-  minimumPassedScore: number = 50,
+  minimumPassedScore = practice.minimumPassedScore ?? DEFAULT_MINIMUM_PASSED_SCORE,
 ): ScoreSummary {
   const { targetScores, userScores, mode } = practice;
   const maxScore =
@@ -30,8 +31,9 @@ export function calculateScore(
     ? userScores.flat().reduce((acc, score) => acc + score, 0)
     : 0;
 
-  const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
-  const isPassed = mode === "practice" ? null : percentage >= minimumPassedScore;
+  const ratio = maxScore > 0 ? totalScore / maxScore : 0;
+  const percentage = ratio * 100;
+  const isPassed = mode === "practice" ? null : ratio >= minimumPassedScore / 100;
 
   return {
     maxScore,

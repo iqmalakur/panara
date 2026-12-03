@@ -9,6 +9,7 @@ import {
   advanceTargetSession, createTargetSession, finishEndCount, firstIncompleteEnd, isValidSetupDraft, scoreProjection,
 } from "@/lib/target-session";
 import { DEFAULT_SETUP, loadScoringState, saveScoringDraft, STORAGE_WARNING } from "@/lib/scoring-storage";
+import { readScoringPassThreshold } from "@/lib/scoring-settings";
 
 type Dialog = (Omit<AlertProps, "show"> & { failureMessage?: string }) | null;
 
@@ -62,7 +63,11 @@ function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
     }
 
     setTarget(settings.target);
-    return { session: createTargetSession(setup, settings.target, mode), settingsSaved: settings.saved };
+    const minimumPassedScore = mode === "scoring" ? readScoringPassThreshold() : undefined;
+    return {
+      session: createTargetSession(setup, settings.target, mode, minimumPassedScore),
+      settingsSaved: settings.saved,
+    };
   };
 
   return { setup, setSetup, target, setTarget, editSetup, prepareSession };

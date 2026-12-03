@@ -42,6 +42,17 @@ assert.equal(calculateScore({ ...practice, userScores: [[6, 3], [2, 0]] }).isPas
 assert.equal(calculateScore(practice, 51).isPassed, false);
 assert.equal(calculateScore(practice, 40).isPassed, true);
 
+const atThreshold = {
+  targetScores: [100, 29],
+  userScores: [[29]],
+  arrowCount: 1,
+  endCount: 1,
+  minimumPassedScore: 29,
+};
+
+assert.equal(calculateScore(atThreshold).isPassed, true);
+assert.equal(calculateScore({ ...atThreshold, minimumPassedScore: 30 }).isPassed, false);
+
 const openPractice = {
   mode: "practice" as const,
   endCount: 2,

@@ -7,6 +7,7 @@ import type { Practice } from "@/lib/db";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { calculateScore, getTotalArrows } from "@/lib/score";
 import { insideBox } from "@/lib/target-geometry";
+import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 import type { ArrowEntry } from "@/types/target-session";
 import { renderPosterArrows } from "./poster-arrow-layer";
 import {
@@ -70,12 +71,13 @@ function usePosterPhoto() {
   return { photo, opacity, setOpacity, status, selectPhoto, resetPhoto };
 }
 
-function useArrowLayer(practice: Practice, entries: ArrowEntry[]) {
+function useArrowLayer(practice: Practice, entries: ArrowEntry[], enabled: boolean) {
   const [layer, setLayer] = useState<{ practice: Practice; canvas: HTMLCanvasElement | null }>();
+  const arrowLayer = layer?.practice === practice ? layer.canvas : undefined;
 
   useEffect(() => {
     const target = practice.targetSnapshot;
-    if (!target || entries.length === 0) return;
+    if (!enabled || arrowLayer !== undefined || !target || entries.length === 0) return;
 
     const frame = requestAnimationFrame(() => {
       try {
@@ -88,9 +90,9 @@ function useArrowLayer(practice: Practice, entries: ArrowEntry[]) {
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [practice, entries]);
+  }, [practice, entries, enabled, arrowLayer]);
 
-  return layer?.practice === practice ? layer.canvas : undefined;
+  return arrowLayer;
 }
 
 function usePosterCanvas(
@@ -220,13 +222,16 @@ export function ShareEditor({ practice }: { practice: Practice }) {
   const markerStatusId = useId();
   const originalTitle = getPracticeTitle(practice);
   const [title, setTitle] = useState(originalTitle);
-  const [useDots, setUseDots] = useState(false);
+  const [posterDots, setPosterDots] = useState<boolean>();
+  const arrowModelsEnabled = useArrowModelsEnabled();
+  const preferenceLoaded = arrowModelsEnabled !== undefined;
+  const useDots = posterDots ?? (arrowModelsEnabled === false);
   const [saving, setSaving] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
   const background = usePosterPhoto();
   const markers = useMemo(() => getMarkers(practice), [practice]);
   const hasPositions = markers.entries.length > 0;
-  const arrowLayer = useArrowLayer(practice, markers.entries);
+  const arrowLayer = useArrowLayer(practice, markers.entries, preferenceLoaded && !useDots);
   const arrowLoading = hasPositions && !useDots && arrowLayer === undefined;
   const effectiveTitle = title.trim() || originalTitle;
   const canvas = usePosterCanvas(
@@ -302,9 +307,9 @@ export function ShareEditor({ practice }: { practice: Practice }) {
               <input
                 type="checkbox"
                 checked={useDots}
-                disabled={!hasPositions}
+                disabled={!hasPositions || !preferenceLoaded}
                 aria-describedby={markerStatusId}
-                onChange={(event) => setUseDots(event.target.checked)}
+                onChange={(event) => setPosterDots(event.target.checked)}
               />
               Gunakan titik
             </label>

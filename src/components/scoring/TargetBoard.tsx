@@ -55,6 +55,7 @@ export function TargetBoard({ target, entries = [], children }: TargetBoardProps
           className="target-marker"
           style={pointPercent(target, entry)}
           data-arrow-id={entry.id}
+          data-arrow-status={entry.status}
           aria-label={`Panah ${index + 1}, ${entryLabel(entry)}`}
         />
       ))}

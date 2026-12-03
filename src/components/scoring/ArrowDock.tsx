@@ -8,6 +8,7 @@ interface ArrowDockProps {
   entries: ArrowEntry[];
   selected: number;
   disabled: boolean;
+  showModels: boolean;
   onSelect: (index: number) => void;
   onRemove: () => void;
   onAddSlot?: () => void;
@@ -15,7 +16,7 @@ interface ArrowDockProps {
 }
 
 export function ArrowDock({
-  entries, selected, disabled, onSelect, onRemove, onAddSlot, onDeleteSlot,
+  entries, selected, disabled, showModels, onSelect, onRemove, onAddSlot, onDeleteSlot,
 }: ArrowDockProps) {
   const active = entries[selected];
   const scroll = useRef<HTMLDivElement>(null);
@@ -61,7 +62,9 @@ export function ArrowDock({
               disabled={disabled}
               onClick={() => onSelect(index)}
             >
-              {entry.status === "empty" ? (
+              {entry.status !== "empty" ? (
+                <span className="dock-used-score">{entry.status === "miss" ? "M" : entry.score}</span>
+              ) : showModels ? (
                 <Image
                   src={arrowPlaceholder}
                   alt=""
@@ -70,7 +73,7 @@ export function ArrowDock({
                   unoptimized
                 />
               ) : (
-                <span className="dock-used-score">{entry.status === "miss" ? "M" : entry.score}</span>
+                <span aria-hidden="true" className="dock-arrow-dot" />
               )}
               <span className="arrow-slot-caption">
                 <b>{index + 1}</b>

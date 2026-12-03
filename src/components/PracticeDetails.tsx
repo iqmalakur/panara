@@ -4,16 +4,23 @@ import { useRef } from "react";
 import Link from "next/link";
 import type { Practice } from "@/lib/db";
 import { getTotalArrows } from "@/lib/score";
+import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 import { HistoryTargetArrows } from "@/components/history/HistoryTargetArrows";
 import { Result } from "@/components/scoring/Result";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 
 export function PracticeEnds({ practice }: { practice: Practice }) {
   const surface = useRef<HTMLElement>(null);
+  const arrowModelsEnabled = useArrowModelsEnabled();
   const maxArrowScore = Math.max(0, ...practice.targetScores);
 
   return (
-    <section ref={surface} aria-labelledby="ends-heading" className="flex flex-col gap-3 sm:gap-4">
+    <section
+      ref={surface}
+      aria-labelledby="ends-heading"
+      className="flex flex-col gap-3 sm:gap-4"
+      data-arrow-display={arrowModelsEnabled === false ? "dots" : undefined}
+    >
       <h2 id="ends-heading" className="text-xl font-bold tracking-tight text-ink">Rincian Rambahan</h2>
       {practice.schemaVersion !== 2 && (
         <p className="rounded-xl bg-surface-muted p-3 text-sm text-ink-muted">
@@ -58,7 +65,7 @@ export function PracticeEnds({ practice }: { practice: Practice }) {
           </ol>
         </article>
       ))}
-      {practice.targetSnapshot && practice.ends && (
+      {arrowModelsEnabled && practice.targetSnapshot && practice.ends && (
         <HistoryTargetArrows surface={surface} target={practice.targetSnapshot} ends={practice.ends} />
       )}
     </section>

@@ -74,6 +74,34 @@
   display: block;
 }
 
+[data-arrow-display="dots"] .target-marker::after,
+.dock-arrow-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #12201a;
+  border-radius: 50%;
+  background: #fff8e8;
+}
+
+[data-arrow-display="dots"] .target-marker::after {
+  display: block;
+  content: "";
+}
+
+[data-arrow-display="dots"] .target-marker[data-arrow-status="miss"]::after {
+  background:
+    linear-gradient(45deg, transparent 42%, #12201a 42% 58%, transparent 58%) center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 42%, #12201a 42% 58%, transparent 58%) center / 6px 6px no-repeat,
+    #ff9f8b;
+}
+
+.dock-arrow-dot {
+  position: absolute;
+  top: 55px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
 .scoring-surface {
   position: relative;
 }
@@ -157,6 +185,10 @@
   background: #ffffff08;
 }
 
+.scoring-main [data-arrow-display="dots"] .arrow-slot {
+  height: 96px;
+}
+
 .scoring-main .arrow-slot[aria-pressed="true"] {
   border-color: var(--accent);
   background: #e5dcb51c;
@@ -232,6 +264,12 @@
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+[data-arrow-display="dots"] .dock-used-score {
+  padding: 34px 3px 20px;
+  font-size: 0.875rem;
+  line-height: 1;
 }
 
 .aim-status {

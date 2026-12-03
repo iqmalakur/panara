@@ -17,6 +17,7 @@ export function HistoryTargetArrows({ surface, target, ends }: HistoryTargetArro
     let scene: HistoryArrowScene | undefined;
     const root = surface.current;
     const available = (ready: boolean) => {
+      if (disposed) return;
       root?.classList.toggle("arrows-ready", ready);
       if (root) root.dataset.arrowRenderer = ready ? "ready" : "unavailable";
     };
@@ -28,6 +29,10 @@ export function HistoryTargetArrows({ surface, target, ends }: HistoryTargetArro
     return () => {
       disposed = true;
       scene?.dispose();
+      if (root) {
+        root.classList.remove("arrows-ready");
+        delete root.dataset.arrowRenderer;
+      }
     };
   }, [surface, target, ends]);
 

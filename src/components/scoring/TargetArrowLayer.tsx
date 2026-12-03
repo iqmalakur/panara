@@ -26,6 +26,7 @@ export function TargetArrowLayer({ surface, box, target, entries, selected, aimP
     let disposed = false;
     const root = surface.current;
     const available = (ready: boolean) => {
+      if (disposed) return;
       root?.classList.toggle("arrows-ready", ready);
       if (root) root.dataset.arrowRenderer = ready ? "ready" : "unavailable";
     };
@@ -40,6 +41,10 @@ export function TargetArrowLayer({ surface, box, target, entries, selected, aimP
       disposed = true;
       scene.current?.dispose();
       scene.current = null;
+      if (root) {
+        root.classList.remove("arrows-ready");
+        delete root.dataset.arrowRenderer;
+      }
     };
   }, [surface, box, target]);
 

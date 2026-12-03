@@ -5,6 +5,7 @@ import type { TargetConfig, TargetPoint } from "@/types/target";
 import type { ArrowEntry } from "@/types/target-session";
 import { classifyPoint } from "@/lib/target-geometry";
 import { entryLabel } from "@/lib/target-session";
+import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 import { TargetBoard } from "./TargetBoard";
 import { AimOverlay } from "./AimOverlay";
 import { ArrowDock } from "./ArrowDock";
@@ -24,6 +25,7 @@ export interface EndProps {
 export function End({ target, entries, disabled, allowSlotChanges, onChange, onBusyChange, onReset }: EndProps) {
   const box = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
+  const arrowModelsEnabled = useArrowModelsEnabled();
   const [selected, setSelected] = useState(() => Math.max(0, entries.findIndex((entry) => entry.status === "empty")));
   const [announcement, setAnnouncement] = useState("");
   const active = entries[selected];
@@ -67,7 +69,11 @@ export function End({ target, entries, disabled, allowSlotChanges, onChange, onB
 
   return (
     <div className="target-end">
-      <div className="scoring-surface" ref={surface}>
+      <div
+        className="scoring-surface"
+        ref={surface}
+        data-arrow-display={arrowModelsEnabled === false ? "dots" : undefined}
+      >
         <div
           className={`target-input${aim?.phase === "canceled" ? " aim-canceled" : ""}`}
           ref={box} tabIndex={disabled ? -1 : 0} role="group"
@@ -81,14 +87,17 @@ export function End({ target, entries, disabled, allowSlotChanges, onChange, onB
         </div>
         <ArrowDock
           entries={entries} selected={selected} disabled={busy}
+          showModels={arrowModelsEnabled !== false}
           onSelect={setSelected} onRemove={removeSelected}
           onAddSlot={allowSlotChanges ? addSlot : undefined}
           onDeleteSlot={allowSlotChanges ? deleteSlot : undefined}
         />
-        <TargetArrowLayer
-          surface={surface} box={box} target={target} entries={entries}
-          selected={active?.id} aimPoint={aim?.phase === "aiming" ? aim.point : undefined}
-        />
+        {arrowModelsEnabled && (
+          <TargetArrowLayer
+            surface={surface} box={box} target={target} entries={entries}
+            selected={active?.id} aimPoint={aim?.phase === "aiming" ? aim.point : undefined}
+          />
+        )}
       </div>
 
       <div className="end-tools">

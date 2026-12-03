@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DisplaySettings } from "@/components/settings/DisplaySettings";
 import { ScoringSettings } from "@/components/settings/ScoringSettings";
 import { TargetSettings } from "@/components/settings/TargetSettings";
 
@@ -17,6 +18,7 @@ export default function SettingPage() {
 
       <div className="grid gap-6 sm:gap-8">
         <ScoringSettings />
+        <DisplaySettings />
         <TargetSettings />
         <footer className="flex flex-wrap gap-x-4 gap-y-2">
           <Link className="scoring-text-link" href="/">← Kembali ke latihan</Link>

@@ -284,7 +284,7 @@ test("settings changes preserve the active snapshot and recorded miss positions 
   const session = await storedDraft(page);
   await page.goto("/setting");
   await page.getByRole("button", { name: "Ring 1–10", exact: true }).click();
-  await page.getByRole("button", { name: "Simpan target", exact: true }).click();
+  await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).click();
   await page.goto("/");
   await resume(page);
   expect((await storedDraft(page)).targetSnapshot).toEqual(session.targetSnapshot);
@@ -412,9 +412,9 @@ test("new sessions read newer settings from another tab without overwriting them
   await expect(page.getByRole("button", { name: "Mulai latihan" })).toBeEnabled();
   const other = await context.newPage();
   await other.goto("/setting");
-  await expect(other.getByRole("button", { name: "Simpan target", exact: true })).toBeEnabled();
+  await expect(other.getByRole("button", { name: "Pakai untuk latihan", exact: true })).toBeEnabled();
   await other.getByLabel("Skor ring 1", { exact: true }).fill("25");
-  await other.getByRole("button", { name: "Simpan target", exact: true }).click();
+  await other.getByRole("button", { name: "Pakai untuk latihan", exact: true }).click();
   await expect(other.getByRole("status")).toContainText("berhasil disimpan");
   await other.close();
 

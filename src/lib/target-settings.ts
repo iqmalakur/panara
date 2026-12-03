@@ -2,6 +2,7 @@ import type { TargetConfig } from "../types/target";
 import { isValidSetup } from "./practice-validation";
 
 export const TARGET_SETTINGS_KEY = "targetSettings";
+export const MAX_TARGET_NAME_LENGTH = 60;
 export const MAX_RING_SCORE = Math.floor(Number.MAX_SAFE_INTEGER / 240);
 export const TARGET_PRESETS = [
   { name: "Ring 1–6", scores: [6, 5, 4, 3, 2, 1] },
@@ -32,7 +33,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isValidTarget(value: unknown): value is TargetConfig {
   if (!isRecord(value) || value.schemaVersion !== 1
-    || typeof value.name !== "string" || value.name.length > 60
+    || typeof value.name !== "string" || value.name.length > MAX_TARGET_NAME_LENGTH
     || !isRecord(value.box) || !Array.isArray(value.rings)
     || value.rings.length < 1 || value.rings.length > 10) return false;
 

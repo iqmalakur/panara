@@ -29,7 +29,7 @@ test.describe("phone navigation", () => {
     await expect(settings).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Pengaturan target" })).toBeVisible();
     await expectNoHorizontalScroll(page);
-    await page.getByRole("button", { name: "Simpan target", exact: true }).tap();
+    await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).tap();
     await expect(page.getByRole("status")).toContainText("berhasil disimpan");
     const tabs = (await nav.boundingBox())!;
     expect(tabs.y + tabs.height).toBeCloseTo(667, 0);

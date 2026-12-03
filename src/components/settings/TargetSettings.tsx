@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 import {
-  createTarget, isValidTarget, MAX_RING_SCORE, readTargetSettings,
-  TARGET_PRESETS, TARGET_SETTINGS_KEY,
+  createTarget, MAX_RING_SCORE, MAX_TARGET_NAME_LENGTH, TARGET_PRESETS,
 } from "@/lib/target-settings";
-import type { TargetConfig, TargetRing } from "@/types/target";
+import type { TargetRing } from "@/types/target";
+import { useTargetEditor } from "./useTargetEditor";
 
 interface RingEditorProps {
   rings: TargetRing[];
@@ -46,38 +45,36 @@ function RingEditor({ rings, onEdit, onRemove }: RingEditorProps) {
 }
 
 export function TargetSettings() {
-  const [target, setTarget] = useState(createTarget);
-  const [saved, setSaved] = useState<TargetConfig>(target);
-  const [message, setMessage] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const editor = useTargetEditor();
+  const { target, setTarget, setMessage } = editor;
 
-  useEffect(() => {
-    Promise.resolve().then(() => {
-      try {
-        const stored = readTargetSettings(localStorage);
-        setTarget(stored);
-        setSaved(stored);
-      } catch {
-        setMessage("Target tersimpan tidak dapat dibaca. Data lama tidak dihapus; "
-          + "periksa lalu simpan ulang jika diperlukan.");
-      }
-      setLoaded(true);
-    });
-  }, []);
-
-  const updateRing = (id: string, patch: Partial<TargetRing>) => {
+  function updateRing(id: string, patch: Partial<TargetRing>) {
     setTarget((previous) => ({
       ...previous,
       rings: previous.rings.map((ring) => ring.id === id ? { ...ring, ...patch } : ring),
     }));
     setMessage("");
-  };
+  }
+
+  function addRing() {
+    const ring = { id: crypto.randomUUID(), score: 1, color: "#e9e7df" };
+    setTarget((previous) => ({ ...previous, rings: [...previous.rings, ring] }));
+    setMessage("");
+  }
+
+  function removeRing(id: string) {
+    setTarget((previous) => ({
+      ...previous,
+      rings: previous.rings.filter((ring) => ring.id !== id),
+    }));
+    setMessage("");
+  }
 
   return (
     <main className="target-settings-page">
       <header className="scoring-page-heading">
         <h1>Pengaturan target</h1>
-        <p>Target yang disimpan berlaku untuk sesi latihan baru.</p>
+        <p>Atur target untuk latihan baru. Simpan sebagai preset jika ingin memilihnya lagi nanti.</p>
       </header>
 
       <div className="target-editor-layout">
@@ -91,61 +88,34 @@ export function TargetSettings() {
           </div>
         </section>
 
-        <form
-          className="target-editor"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!isValidTarget(target)) return;
-            try {
-              localStorage.setItem(TARGET_SETTINGS_KEY, JSON.stringify(target));
-              setSaved(structuredClone(target));
-              setMessage("Target berhasil disimpan.");
-            } catch {
-              setMessage("Gagal menyimpan target. Perubahan masih tersedia di halaman ini. Silakan coba lagi.");
-            }
-          }}
-        >
-          <h2>Pilihan target</h2>
-          <div className="target-presets" role="group" aria-label="Pilihan target">
-            {TARGET_PRESETS.map((preset) => (
+        <div className="target-editor">
+          <TargetChoices editor={editor} />
+          <form onSubmit={(event) => { event.preventDefault(); editor.useForPractice(); }}>
+            <div className="scoring-toolbar">
+              <div>
+                <h2>Ring target</h2>
+                <p>Dari pusat ke luar, skor minimal 1.</p>
+              </div>
               <button
-                key={preset.name} type="button"
-                onClick={() => { setTarget(createTarget(preset.scores)); setMessage(""); }}
-              >{preset.name}</button>
-            ))}
-          </div>
-          <div className="scoring-toolbar">
-            <div>
-              <h2>Ring target</h2>
-              <p>Dari pusat ke luar, skor minimal 1.</p>
+                type="button"
+                disabled={target.rings.length >= 10 || !editor.loaded}
+                onClick={addRing}
+              ><span aria-hidden="true">+ </span>Tambah ring</button>
             </div>
-            <button
-              type="button" disabled={target.rings.length >= 10 || !loaded}
-              onClick={() => {
-                setTarget({ ...target, rings: [...target.rings, {
-                  id: crypto.randomUUID(), score: 1, color: "#e9e7df",
-                }] });
-                setMessage("");
-              }}
-            ><span aria-hidden="true">+ </span>Tambah ring</button>
-          </div>
-          <RingEditor
-            rings={target.rings}
-            onEdit={updateRing}
-            onRemove={(id) => {
-              setTarget({ ...target, rings: target.rings.filter((ring) => ring.id !== id) });
-              setMessage("");
-            }}
-          />
-          <div className="scoring-actions">
-            <button type="button" onClick={() => { setTarget(structuredClone(saved)); setMessage(""); }}>
-              Batalkan perubahan
-            </button>
-            <button className="scoring-primary" disabled={!loaded || !isValidTarget(target)}>Simpan target</button>
-          </div>
-          {message && <p role="status" className="scoring-notice">{message}</p>}
+            <RingEditor rings={target.rings} onEdit={updateRing} onRemove={removeRing} />
+            <div className="scoring-actions">
+              <button type="button" onClick={editor.reset} disabled={!editor.loaded}>
+                Batalkan perubahan
+              </button>
+              <button className="scoring-primary" type="submit" disabled={!editor.canUse}>
+                Pakai untuk latihan
+              </button>
+            </div>
+          </form>
+          <PresetActions editor={editor} />
+          {editor.message && <p role="status" className="scoring-notice">{editor.message}</p>}
           <Link className="scoring-text-link" href="/">← Kembali ke latihan</Link>
-        </form>
+        </div>
       </div>
       <div className="flex flex-wrap gap-x-4">
         <Link className="scoring-text-link" href="/arrow-preview">
@@ -156,5 +126,73 @@ export function TargetSettings() {
         </Link>
       </div>
     </main>
+  );
+}
+
+type EditorProps = { editor: ReturnType<typeof useTargetEditor> };
+
+function TargetChoices({ editor }: EditorProps) {
+  const presets = [...editor.presets].sort((left, right) => left.target.name.localeCompare(right.target.name, "id"));
+
+  return (
+    <>
+      <h2>Pilihan target</h2>
+      <div className="target-presets" role="group" aria-label="Pilihan target">
+        {TARGET_PRESETS.map((preset) => (
+          <button
+            key={preset.name}
+            type="button"
+            disabled={!editor.loaded}
+            onClick={() => editor.loadTarget(createTarget(preset.scores))}
+          >{preset.name}</button>
+        ))}
+      </div>
+      {presets.length > 0 && (
+        <label className="scoring-field target-saved-presets">
+          Preset tersimpan
+          <span className="target-preset-select">
+            <select
+              value={editor.selected?.id ?? ""}
+              onChange={(event) => editor.selectPreset(event.target.value)}
+            >
+              <option value="" disabled>Pilih preset</option>
+              {presets.map(({ id, target }) => <option key={id} value={id}>{target.name}</option>)}
+            </select>
+          </span>
+        </label>
+      )}
+    </>
+  );
+}
+
+function PresetActions({ editor }: EditorProps) {
+  const { selected, canSavePreset } = editor;
+
+  return (
+    <div className="target-preset-actions">
+      <label className="scoring-field">
+        Nama preset
+        <input
+          type="text"
+          value={editor.presetName}
+          maxLength={MAX_TARGET_NAME_LENGTH}
+          disabled={!editor.loaded}
+          onChange={(event) => {
+            editor.setPresetName(event.target.value);
+            editor.setMessage("");
+          }}
+        />
+      </label>
+      <div className="scoring-actions">
+        {selected && (
+          <button type="button" disabled={!canSavePreset} onClick={() => editor.savePreset(selected.id)}>
+            Perbarui preset
+          </button>
+        )}
+        <button type="button" disabled={!canSavePreset} onClick={() => editor.savePreset()}>
+          Simpan sebagai preset baru
+        </button>
+      </div>
+    </div>
   );
 }

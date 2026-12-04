@@ -268,21 +268,16 @@ html:has(.practice-navigation) {
   overflow-wrap: anywhere;
 }
 
-.setup-target a,
-.scoring-text-link {
+.setup-target a {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   gap: 4px;
-  color: var(--primary-dark);
+  color: var(--on-scorecard);
   font-size: 0.8125rem;
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-
-.setup-target a {
-  color: var(--on-scorecard);
 }
 
 .setup-maximum {

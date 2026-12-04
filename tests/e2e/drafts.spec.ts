@@ -126,7 +126,7 @@ test("new sessions use settings and preserve unfinished setup fields", async ({ 
   await page.getByRole("link", { name: "Ubah target" }).click();
   await page.getByRole("button", { name: "Ring 6–10", exact: true }).click();
   await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).click();
-  await page.getByRole("link", { name: "Kembali ke latihan" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
 
   await expect(page.getByLabel("Nama sesi (opsional)")).toHaveValue("Latihan sore");
   await expect(distance).toHaveValue("18");

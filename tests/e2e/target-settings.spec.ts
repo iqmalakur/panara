@@ -82,7 +82,7 @@ test("custom presets can be saved, copied, and updated independently of the acti
 
   await score.fill("35");
   await useForPractice.click();
-  await page.getByRole("link", { name: "Kembali ke latihan" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Indoor 30", exact: true })).toBeVisible();
   await expect(page.getByText(/Maks\. 35 per panah/)).toBeVisible();
@@ -115,7 +115,7 @@ test("a scoring session keeps its pass threshold through resume and history", as
   await page.evaluate(() => localStorage.setItem("setup", JSON.stringify({
     schemaVersion: 2, title: "Uji batas lulus", distance: 8, endCount: 1, arrowCount: 2,
   })));
-  await page.getByRole("link", { name: "Kembali ke latihan" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
   await page.getByRole("button", { name: "Mulai latihan" }).click();
 
   expect((await storedDraft(page)).minimumPassedScore).toBe(75);

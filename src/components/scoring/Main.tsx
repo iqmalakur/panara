@@ -5,7 +5,8 @@ import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/Alert";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { PracticeEnds, PracticeResult } from "@/components/PracticeDetails";
+import { NoteEditor } from "@/components/NoteEditor";
+import { PracticeEnds, PracticeNote, PracticeResult } from "@/components/PracticeDetails";
 import { useScoringNavigationGuard } from "@/components/layout/ScoringNavigation";
 import { completeEnd, entryScore, finishEndCount, firstIncompleteEnd } from "@/lib/target-session";
 import { Setup } from "./Setup";
@@ -21,8 +22,8 @@ function confirmPracticeCancellation(scoring: Scoring, afterCancel?: () => void)
   scoring.setDialog({
     title: "Batalkan latihan?", type: "danger",
     message: afterCancel
-      ? `${mode} sedang berjalan. Jika latihan dibatalkan, semua skor sesi ini akan dihapus.`
-      : "Semua skor pada sesi latihan ini akan dihapus.",
+      ? `${mode} sedang berjalan. Jika latihan dibatalkan, semua skor dan catatan sesi ini akan dihapus.`
+      : "Semua skor dan catatan pada sesi latihan ini akan dihapus.",
     confirmText: "Ya, batalkan", cancelText: "Batal",
     failureMessage: "Gagal menghapus draf. Skor tetap tersedia di halaman ini. Silakan coba lagi.",
     onConfirm: () => {
@@ -62,14 +63,27 @@ function SessionScreen({
       className="scoring-session"
       onSubmit={(event) => {
         event.preventDefault();
-        if ((isPractice || finalScoringEnd) && !aiming && !scoring.pending && !scoring.dialog) {
+        if ((isPractice || finalScoringEnd) && !aiming && !scoring.pending
+          && !scoring.dialog && !event.currentTarget.querySelector("dialog[open]")) {
           scoring.requestFinish();
         }
       }}
     >
       <header className="session-heading">
-        <p>Latihan · {session.distance} m</p>
-        <h1>Rambahan {session.currentEnd}{!isPractice && ` dari ${session.endCount}`}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <div className="grid min-w-0 gap-[5px]">
+            <p>Latihan · {session.distance} m</p>
+            <h1>Rambahan {session.currentEnd}{!isPractice && ` dari ${session.endCount}`}</h1>
+          </div>
+          <NoteEditor
+            endNumber={session.currentEnd}
+            note={session.endNotes?.[session.currentEnd - 1] ?? ""}
+            disabled={aiming || scoring.pending || Boolean(scoring.dialog)}
+            onChange={scoring.updateEndNote}
+          >
+            <StorageMessages scoring={scoring} />
+          </NoteEditor>
+        </div>
         {!isPractice && (
           <progress
             aria-label="Rambahan lengkap"
@@ -175,13 +189,18 @@ export function Main() {
   const { session, result, dialog, initial } = scoring;
   const router = useRouter();
   const main = useRef<HTMLElement>(null);
-  const resumeButton = useRef<HTMLButtonElement>(null);
   const [aiming, setAiming] = useState(false);
+  const hasResult = Boolean(result);
 
   const goBack = () => {
     if (scoring.pending || aiming) return true;
+    const noteDialog = main.current?.querySelector<HTMLDialogElement>("dialog[open]");
+    if (noteDialog) {
+      if (noteDialog.getAttribute("closedby") !== "none") noteDialog.close();
+      return true;
+    }
     if (dialog) {
-      scoring.closeDialog();
+      if (dialog.dismissible !== false) scoring.closeDialog();
       return true;
     }
 
@@ -218,11 +237,11 @@ export function Main() {
   });
 
   useEffect(() => {
-    if (result && !dialog) {
+    if (hasResult && !dialog) {
       main.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-  }, [result, dialog]);
+  }, [hasResult, dialog]);
 
   if (!scoring.initial) return <LoadingScreen />;
 
@@ -239,17 +258,6 @@ export function Main() {
           <section className="scoring-setup-panel">
             <header className="scoring-page-heading">
               <h1>Siapkan latihan</h1>
-              {initial?.blocked && initial.session && (
-                <button
-                  ref={resumeButton}
-                  type="button"
-                  className="mt-2"
-                  hidden={Boolean(dialog)}
-                  onClick={scoring.promptResume}
-                >
-                  Lanjutkan sesi tersimpan
-                </button>
-              )}
             </header>
             <Setup
               setup={scoring.setup} target={scoring.target}
@@ -264,26 +272,33 @@ export function Main() {
         {result && (
           <>
             <PracticeResult practice={result} heading="h1" />
-            <button
-              type="button" onClick={scoring.restart}
-              className="min-h-11 w-fit cursor-pointer rounded-xl border border-line bg-surface px-4 py-2
-                self-end text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2
-                focus-visible:outline-offset-4 focus-visible:outline-primary"
+            <PracticeNote
+              note={result.note}
+              onSave={result.id === undefined ? undefined : scoring.saveResultNote}
             >
-              Ulangi lagi
-            </button>
-            <PracticeEnds practice={result} />
+              <button
+                type="button" onClick={scoring.restart}
+                className="min-h-11 cursor-pointer rounded-xl border border-line bg-surface px-4 py-2
+                  text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2
+                  focus-visible:outline-offset-4 focus-visible:outline-primary"
+              >
+                Ulangi lagi
+              </button>
+            </PracticeNote>
+            <PracticeEnds
+              practice={result}
+              onSaveNote={result.id === undefined ? undefined : scoring.saveResultNote}
+            />
           </>
         )}
       </main>
       <Alert
         {...scoring.dialog} title={scoring.dialog?.title ?? ""}
         show={Boolean(scoring.dialog)} pending={scoring.pending}
-        fallbackFocusRef={resumeButton}
         onConfirm={scoring.confirm} onDismiss={scoring.closeDialog}
         onCancel={() => {
           if (scoring.pending) return;
-          scoring.dialog?.onCancel?.();
+          if (scoring.dialog?.onCancel?.() === false) return;
           scoring.closeDialog();
         }}
       />

@@ -122,7 +122,7 @@ export async function installFaults(page: Page) {
 
     for (const prototype of [IDBObjectStore.prototype, IDBIndex.prototype]) {
       const methods = prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
-      for (const method of ["add", "delete", "openCursor", "getAll"]) {
+      for (const method of ["add", "put", "delete", "openCursor", "getAll"]) {
         const original = methods[method];
         if (!original) continue;
 

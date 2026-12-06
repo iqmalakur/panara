@@ -8,7 +8,7 @@ import { StatusCard } from "./StatusCard";
 interface StoredPracticeProps {
   id: string;
   back: ReactNode;
-  children: (practice: Practice) => ReactNode;
+  children: (practice: Practice, saveNote: (note: string, endIndex?: number) => Promise<void>) => ReactNode;
 }
 
 export function StoredPractice({ id, back, children }: StoredPracticeProps) {
@@ -73,5 +73,12 @@ export function StoredPractice({ id, back, children }: StoredPracticeProps) {
     );
   }
 
-  return children(practice);
+  const saveNote = async (note: string, endIndex?: number) => {
+    const updated = await db.updatePracticeNote(practiceId, note, endIndex);
+    setPractice((current) => current?.id === practiceId
+      ? { ...current, note: updated.note, endNotes: updated.endNotes }
+      : current);
+  };
+
+  return children(practice, saveNote);
 }

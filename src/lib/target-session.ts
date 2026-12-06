@@ -92,6 +92,11 @@ export function validEntry(value: unknown, target: TargetConfig): value is Arrow
     && placement.ringId === value.ringId && placement.score === value.score;
 }
 
+export function validEndNotes(value: unknown, endCount: number) {
+  return value === undefined || (Array.isArray(value)
+    && value.length <= endCount && value.every((note) => typeof note === "string"));
+}
+
 export function isValidTargetSession(value: unknown): value is TargetSession {
   if (!isRecord(value) || value.schemaVersion !== 2 || value.isStarted !== true
     || typeof value.title !== "string" || !isValidDistance(value.distance)
@@ -103,6 +108,8 @@ export function isValidTargetSession(value: unknown): value is TargetSession {
     || !Number.isInteger(value.currentEnd) || Number(value.currentEnd) < 1
     || Number(value.currentEnd) > value.ends.length
     || !isValidTarget(value.targetSnapshot)) return false;
+
+  if (!validEndNotes(value.endNotes, value.ends.length)) return false;
 
   if (value.mode === "practice") {
     if (value.arrowCount !== undefined || value.minimumPassedScore !== undefined) return false;
@@ -168,7 +175,9 @@ export function advanceTargetSession(session: TargetSession): TargetSession | nu
 export function finishEndCount(session: TargetSession) {
   const { mode, ends, endCount } = session;
   const lastEnd = ends[endCount - 1];
-  return mode === "practice" && endCount > 1 && lastEnd.every((entry) => entry.status === "empty")
+  return mode === "practice" && endCount > 1
+    && !session.endNotes?.[endCount - 1]?.trim()
+    && lastEnd.every((entry) => entry.status === "empty")
     ? endCount - 1
     : endCount;
 }

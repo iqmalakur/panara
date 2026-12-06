@@ -19,6 +19,9 @@ async function check() {
   session.ends[0][0] = { ...miss, id: session.ends[0][0].id };
 
   assert.equal(isValidTargetSession(session), true);
+  assert.equal(isValidTargetSession({ ...session, endNotes: ["Fokus pada tarikan"] }), true);
+  assert.equal(isValidTargetSession({ ...session, endNotes: [null] }), false);
+  assert.equal(isValidTargetSession({ ...session, endNotes: ["a", "b", "c"] }), false);
   assert.deepEqual(scoreProjection(session).userScores, [[0, 0], [0, 0]]);
   assert.equal(isValidTargetSession({
     ...session, ends: [[{ id: "1:1", status: "miss" }], []],
@@ -85,6 +88,10 @@ assert.equal(advanced.currentEnd, 2);
 assert.equal(advanced.ends[1].length, 2);
 assert.equal(finishEndCount(advanced), 1);
 assert.equal(firstIncompleteEnd(advanced.ends, finishEndCount(advanced)), 0);
+
+const noted = { ...advanced, endNotes: ["", "Periksa posisi kaki"] };
+assert.equal(finishEndCount(noted), 2);
+assert.equal(firstIncompleteEnd(noted.ends, finishEndCount(noted)), 2);
 
 const partial = { ...advanced, ends: [complete, [{ ...complete[0], id: "2:1" }, advanced.ends[1][1]]] };
 assert.equal(finishEndCount(partial), 2);

@@ -1,37 +1,48 @@
 import { expect, test } from "@playwright/test";
 import { draft, fault, finish, holdWrites, installFaults, resume, seedDraft, storedDraft } from "./helpers";
 
-test("resume Escape preserves the draft and can reopen the dialog", async ({ page }) => {
+test("resume requires a choice and does not show a saved-session banner", async ({ page }) => {
   await seedDraft(page);
   const dialog = page.getByRole("dialog", { name: "Lanjutkan skoring?" });
   const notice = page.locator('main [role="alert"]');
-  const reopen = page.getByRole("button", { name: "Lanjutkan sesi tersimpan" });
-
   await expect(dialog).toHaveAccessibleDescription(
-    "Sesi skoring akan dilanjutkan dari rambahan terakhir.",
+    "Sesi skoring akan dilanjutkan dari rambahan terakhir. Membuat ulang sesi akan menghapus draf ini.",
   );
-  await expect(dialog.getByRole("button", { name: "Buat ulang sesi" })).toBeFocused();
   await expect(notice).toHaveCount(0);
-
+  await expect(dialog.getByRole("button", { name: "Lanjutkan", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(dialog).toBeVisible();
 
-  await expect(dialog).toHaveCount(0);
-  await expect(notice).toHaveCount(0);
-  await expect(reopen).toBeFocused();
+  // Escape must also stay blocked where the browser ignores closedby.
+  await dialog.evaluate((element) => element.removeAttribute("closedby"));
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
   expect(await storedDraft(page)).toEqual(draft);
 
-  await reopen.click();
-
+  await resume(page);
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
   await expect(dialog).toBeVisible();
   await resume(page);
 });
 
-test("Buat ulang sesi discards the saved draft from the resume dialog", async ({ page }) => {
+test("starting over requires successfully deleting the stored draft", async ({ page }) => {
+  await installFaults(page);
   await seedDraft(page);
   const dialog = page.getByRole("dialog", { name: "Lanjutkan skoring?" });
+  const startOver = dialog.getByRole("button", { name: "Buat ulang sesi" });
 
-  await dialog.getByRole("button", { name: "Buat ulang sesi" }).click();
+  await fault(page, "cleanup");
+  await startOver.click();
+  await expect(dialog).toContainText("Draf gagal dihapus");
+  expect(await storedDraft(page)).toEqual(draft);
 
+  await fault(page);
+  await startOver.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mulai latihan" })).toBeEnabled();
   expect(await storedDraft(page)).toBeNull();

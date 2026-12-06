@@ -29,4 +29,5 @@ export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionModeFields &
   isStarted: true;
   targetSnapshot: TargetConfig;
   ends: ArrowEntry[][];
+  endNotes?: string[];
 };

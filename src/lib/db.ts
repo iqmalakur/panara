@@ -1,7 +1,7 @@
 import Dexie, { Table } from "dexie";
 import type { TargetConfig } from "../types/target";
 import type { ArrowEntry, SessionModeFields } from "../types/target-session";
-import { completeEnd, isValidTargetSession, scoreProjection } from "./target-session";
+import { completeEnd, isValidTargetSession, scoreProjection, validEndNotes } from "./target-session";
 
 export type Practice = SessionModeFields & {
   id?: number;
@@ -16,12 +16,22 @@ export type Practice = SessionModeFields & {
   schemaVersion?: 2;
   targetSnapshot?: TargetConfig;
   ends?: ArrowEntry[][];
+  note?: string;
+  endNotes?: string[];
 };
 
 function validatePractice(practice: Practice) {
+  if (practice.note !== undefined && typeof practice.note !== "string") {
+    throw new Error("Invalid practice note");
+  }
   if ((practice.mode === undefined || practice.mode === "scoring")
     && practice.schemaVersion === undefined
-    && practice.targetSnapshot === undefined && practice.ends === undefined) return practice;
+    && practice.targetSnapshot === undefined && practice.ends === undefined) {
+    if (!validEndNotes(practice.endNotes, practice.userScores.length)) {
+      throw new Error("Invalid end notes");
+    }
+    return practice;
+  }
 
   const session = {
     ...practice, currentEnd: 1, isStarted: true,
@@ -85,6 +95,26 @@ export class ArcherScoreDB extends Dexie {
   async getPractice(id: number): Promise<Practice | undefined> {
     const practice = await this.practices.get(id);
     return practice ? validatePractice(practice) : undefined;
+  }
+
+  async updatePracticeNote(id: number, note: string, endIndex?: number): Promise<Practice> {
+    return this.transaction("rw", this.practices, async () => {
+      const practice = await this.getPractice(id);
+      if (!practice) throw new Error("Practice no longer exists");
+      if (endIndex !== undefined
+        && (!Number.isInteger(endIndex) || endIndex < 0 || endIndex >= practice.userScores.length)) {
+        throw new Error("Invalid practice end");
+      }
+
+      const changes = endIndex === undefined ? { note } : {
+        endNotes: practice.userScores.map((_, index) =>
+          index === endIndex ? note : (practice.endNotes?.[index] ?? "")
+        ),
+      };
+      const updated = validatePractice({ ...practice, ...changes });
+      await this.practices.update(id, changes);
+      return updated;
+    });
   }
 
   async removePractice(id: number): Promise<number> {

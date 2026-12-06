@@ -2,7 +2,7 @@
 
 import { getPracticeTitle } from "@/lib/practice-title";
 import { StoredPractice } from "@/components/StoredPractice";
-import { PracticeEnds, PracticeInfo, PracticeResult } from "@/components/PracticeDetails";
+import { PracticeEnds, PracticeInfo, PracticeNote, PracticeResult } from "@/components/PracticeDetails";
 import { PracticeDate } from "./PracticeDate";
 
 function HistoryBackButton({ onBack }: { onBack: () => void }) {
@@ -22,7 +22,7 @@ function HistoryBackButton({ onBack }: { onBack: () => void }) {
 export const HistoryDetail = ({ id, onBack }: { id: string; onBack: () => void }) => {
   return (
     <StoredPractice id={id} back={<HistoryBackButton onBack={onBack} />}>
-      {(practice) => (
+      {(practice, saveNote) => (
         <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:gap-6 sm:px-8 sm:py-10">
           <header>
             <div className="-mx-3 mb-2">
@@ -37,8 +37,9 @@ export const HistoryDetail = ({ id, onBack }: { id: string; onBack: () => void }
           </header>
 
           <PracticeResult practice={practice} heading="h2" />
+          <PracticeNote note={practice.note} onSave={saveNote} />
           <PracticeInfo practice={practice} />
-          <PracticeEnds practice={practice} />
+          <PracticeEnds practice={practice} onSaveNote={saveNote} />
         </main>
       )}
     </StoredPractice>

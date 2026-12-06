@@ -11,7 +11,10 @@ import {
 import { DEFAULT_SETUP, loadScoringState, saveScoringDraft, STORAGE_WARNING } from "@/lib/scoring-storage";
 import { readScoringPassThreshold } from "@/lib/scoring-settings";
 
-type Dialog = (Omit<AlertProps, "show"> & { failureMessage?: string }) | null;
+type Dialog = (Omit<AlertProps, "show" | "onCancel"> & {
+  failureMessage?: string;
+  onCancel?: () => boolean | void;
+}) | null;
 
 function removeScoringDraft() {
   try { localStorage.removeItem("endSession"); return true; }
@@ -93,6 +96,7 @@ function prepareFinish(
 
   return endCount === session.endCount ? session : {
     ...session, endCount, ends: session.ends.slice(0, endCount),
+    endNotes: session.endNotes?.slice(0, endCount),
     currentEnd: Math.min(session.currentEnd, endCount),
   };
 }
@@ -135,7 +139,9 @@ export function useScoringSession() {
   const discard = () => {
     const removed = removeScoringDraft();
     setMessage(removed ? "" : STORAGE_WARNING);
-    setInitial((previous) => previous ? { ...previous, blocked: false, session: null } : previous);
+    if (removed) {
+      setInitial((previous) => previous ? { ...previous, blocked: false, session: null } : previous);
+    }
     return removed;
   };
   const commit = (next: TargetSession) => {
@@ -163,10 +169,20 @@ export function useScoringSession() {
   const promptResume = (restored: TargetSession, converted: boolean) => {
     const mode = restored.mode === "practice" ? "latihan" : "skoring";
     setDialog({
-      type: "info", title: `Lanjutkan ${mode}?`,
-      message: `Sesi ${mode} akan dilanjutkan dari rambahan terakhir.`,
+      type: "info", title: `Lanjutkan ${mode}?`, dismissible: false,
+      message: `Sesi ${mode} akan dilanjutkan dari rambahan terakhir. Membuat ulang sesi akan menghapus draf ini.`,
       confirmText: "Lanjutkan", cancelText: "Buat ulang sesi",
-      onConfirm: () => resume(restored, converted), onCancel: discard,
+      onConfirm: () => resume(restored, converted),
+      onCancel: () => {
+        if (discard()) return true;
+
+        setMessage("");
+        setDialog((active) => active && {
+          ...active,
+          message: "Draf gagal dihapus. Coba buat ulang sesi lagi atau lanjutkan sesi tersimpan.",
+        });
+        return false;
+      },
     });
   };
 
@@ -197,6 +213,14 @@ export function useScoringSession() {
     commit({ ...current, ends: current.ends.map((end, index) =>
       index === current.currentEnd - 1 ? entries : end) });
   };
+  const updateEndNote = (note: string) => {
+    const current = latest.current;
+    if (!current) return;
+    const endNotes = current.ends.map((_, index) =>
+      index === current.currentEnd - 1 ? note : (current.endNotes?.[index] ?? "")
+    );
+    commit({ ...current, endNotes });
+  };
   const getFinishSession = () => latest.current && !completed.current
     ? prepareFinish(latest.current, commit, setDialog)
     : undefined;
@@ -206,7 +230,7 @@ export function useScoringSession() {
     if (!current) return;
     const practice = await db.addPractice({
       ...scoreProjection(current), schemaVersion: 2, targetSnapshot: current.targetSnapshot,
-      ends: current.ends, title: current.title, distance: current.distance,
+      ends: current.ends, endNotes: current.endNotes, title: current.title, distance: current.distance,
       sessionId: current.sessionId, createdAt: new Date(),
     });
     completed.current = true;
@@ -214,9 +238,17 @@ export function useScoringSession() {
     setMessage("");
     setResult(practice);
   };
+  const saveResultNote = async (note: string, endIndex?: number) => {
+    if (result?.id === undefined) throw new Error("Practice no longer exists");
+    const id = result.id;
+    const updated = await db.updatePracticeNote(id, note, endIndex);
+    setResult((current) => current?.id === id
+      ? { ...current, note: updated.note, endNotes: updated.endNotes }
+      : current);
+  };
   return {
     ...dialogs, setDialog, initial, setup, target, session, result, message, cleanupFailed,
-    editSetup, start, updateEnd, clearDraft, discard,
+    editSetup, start, updateEnd, updateEndNote, saveResultNote, clearDraft, discard,
     requestFinish: () => {
       const current = getFinishSession();
       if (current) setDialog(finishConfirmation(current, finish));
@@ -230,7 +262,6 @@ export function useScoringSession() {
       if (current && current.currentEnd > 1) commit({ ...current, currentEnd: current.currentEnd - 1 });
     },
     retrySave: () => { if (latest.current) commit(latest.current); },
-    promptResume: () => { if (initial?.session) promptResume(initial.session, initial.converted); },
     restart: () => {
       latest.current = null;
       setSession(null);

@@ -72,13 +72,13 @@ test("history shares one idle renderer across twenty ends and releases it on nav
   await expect(resultEnds).toHaveAttribute("data-arrow-renderer", "ready");
   await expect(resultEnds.locator("canvas")).toHaveCount(1);
   await expect(resultEnds.locator("article")).toHaveCount(20);
-  const result = await resultSections.allTextContents();
+  const result = await resultSections.allInnerTexts();
 
   await page.goto("/history?id=1");
 
   const section = page.locator('[aria-labelledby="ends-heading"]');
   await expect(section).toHaveAttribute("data-arrow-renderer", "ready");
-  expect(await resultSections.allTextContents()).toEqual(result);
+  expect(await resultSections.allInnerTexts()).toEqual(result);
   await expect(section.locator("canvas")).toHaveCount(1);
   await expect(section.locator("[data-history-end]")).toHaveCount(20);
   const first = section.locator('[data-history-end="0"]');

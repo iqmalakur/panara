@@ -1,15 +1,49 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { Practice } from "@/lib/db";
 import { getTotalArrows } from "@/lib/score";
 import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 import { HistoryTargetArrows } from "@/components/history/HistoryTargetArrows";
+import { NoteEditor } from "@/components/NoteEditor";
 import { Result } from "@/components/scoring/Result";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 
-export function PracticeEnds({ practice }: { practice: Practice }) {
+export function PracticeNote({
+  note, onSave, children,
+}: {
+  note?: string;
+  onSave?: (note: string) => Promise<void>;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className="grid gap-2"
+      role={children ? "group" : undefined}
+      aria-label={children ? "Tindakan hasil latihan" : undefined}
+    >
+      <div className={`flex flex-wrap items-center gap-2${children ? " justify-end" : ""}`}>
+        {onSave && <NoteEditor note={note ?? ""} onSave={onSave} />}
+        {children}
+      </div>
+      {note?.trim() && (
+        <p className="rounded-xl border border-line bg-surface px-4 py-3 wrap-anywhere
+          whitespace-pre-wrap text-sm text-ink"
+        >
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function PracticeEnds({
+  practice, onSaveNote,
+}: {
+  practice: Practice;
+  onSaveNote?: (note: string, endIndex: number) => Promise<void>;
+}) {
   const surface = useRef<HTMLElement>(null);
   const arrowModelsEnabled = useArrowModelsEnabled();
   const maxArrowScore = Math.max(0, ...practice.targetScores);
@@ -31,15 +65,27 @@ export function PracticeEnds({ practice }: { practice: Practice }) {
         <article key={endIndex} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
           <header className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-semibold text-ink">Rambahan {endIndex + 1}</h3>
-            <div className="min-w-0 wrap-anywhere">
+            <div className="flex min-w-0 items-center gap-3 wrap-anywhere">
               <span className="sr-only">Skor rambahan </span>
               <span className="text-sm font-bold text-primary tabular-nums">
                 {scores.reduce((sum, score) => sum + score, 0)} / {
                   maxArrowScore * (practice.arrowCount ?? scores.length)
                 }
               </span>
+              {onSaveNote && (
+                <NoteEditor
+                  endNumber={endIndex + 1}
+                  note={practice.endNotes?.[endIndex] ?? ""}
+                  onSave={(note) => onSaveNote(note, endIndex)}
+                />
+              )}
             </div>
           </header>
+          {practice.endNotes?.[endIndex]?.trim() && (
+            <p className="mt-3 wrap-anywhere whitespace-pre-wrap text-sm text-ink">
+              {practice.endNotes[endIndex]}
+            </p>
+          )}
           {practice.targetSnapshot && practice.ends && (
             <div
               className="mx-auto mt-4 max-w-lg" data-history-end={endIndex}

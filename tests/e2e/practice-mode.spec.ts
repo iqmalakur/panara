@@ -37,6 +37,27 @@ async function storePractice(page: Page, practice: Practice) {
   }), practice);
 }
 
+test("legacy history accepts an end note without changing the saved scores", async ({ page }) => {
+  await page.goto("/history");
+  await expect(page.getByRole("heading", { name: "Belum Ada Riwayat" })).toBeVisible();
+  const legacy: Practice = {
+    id: 1, createdAt: new Date(), arrowCount: 2, endCount: 1,
+    targetScores: [3, 6], userScores: [[6, 3]],
+  };
+  await storePractice(page, legacy);
+  await page.goto("/history?id=1");
+
+  await page.getByRole("button", { name: "Tambah catatan rambahan 1" }).click();
+  const dialog = page.getByRole("dialog", { name: "Catatan rambahan 1" });
+  await dialog.getByRole("textbox").fill("Evaluasi postur");
+  await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+
+  await expect(page.getByText("Evaluasi postur", { exact: true })).toBeVisible();
+  expect((await records(page)).practices).toEqual([{ ...legacy, endNotes: ["Evaluasi postur"] }]);
+});
+
 test("history and share use the actual arrow counts from a completed practice", async ({ page }) => {
   await page.goto("/history");
   await expect(page.getByRole("heading", { name: "Belum Ada Riwayat" })).toBeVisible();

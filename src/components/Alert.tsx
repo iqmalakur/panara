@@ -10,6 +10,7 @@ export interface AlertProps {
   cancelText?: string;
   type?: "warning" | "success" | "danger" | "info";
   pending?: boolean;
+  dismissible?: boolean;
   fallbackFocusRef?: React.RefObject<HTMLElement | null>;
   onCancel?: () => void;
   onDismiss?: () => void;
@@ -118,6 +119,7 @@ export const Alert = ({
   cancelText = "Batal",
   type = "warning",
   pending = false,
+  dismissible = true,
   fallbackFocusRef,
   onCancel,
   onDismiss,
@@ -128,6 +130,7 @@ export const Alert = ({
   const confirmRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const messageId = useId();
+  const focusConfirm = !dismissible && type !== "danger";
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -136,6 +139,7 @@ export const Alert = ({
     const fallback = fallbackFocusRef?.current;
 
     dialog.showModal();
+    if (focusConfirm) confirmRef.current?.focus();
 
     return () => {
       if (dialog.open) dialog.close();
@@ -145,7 +149,7 @@ export const Alert = ({
         fallback.focus();
       }
     };
-  }, [show, fallbackFocusRef]);
+  }, [show, fallbackFocusRef, focusConfirm]);
 
   if (!show) {
     return null;
@@ -159,13 +163,14 @@ export const Alert = ({
   return (
     <dialog
       ref={dialogRef}
+      closedby={dismissible ? undefined : "none"}
       aria-modal="true"
       aria-busy={pending}
       aria-labelledby={titleId}
       aria-describedby={message ? messageId : undefined}
       onCancel={(event) => {
         event.preventDefault();
-        if (!pending) (onDismiss ?? onCancel)?.();
+        if (dismissible && !pending) (onDismiss ?? onCancel)?.();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab" || pending) return;
@@ -192,7 +197,11 @@ export const Alert = ({
             {title}
           </h2>
           {message && (
-            <p id={messageId} className="mt-2 wrap-anywhere text-sm leading-relaxed text-ink-muted">
+            <p
+              id={messageId}
+              aria-live={dismissible ? undefined : "polite"}
+              className="mt-2 wrap-anywhere text-sm leading-relaxed text-ink-muted"
+            >
               {message}
             </p>
           )}

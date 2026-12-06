@@ -50,13 +50,13 @@ on another domain. Canonical URLs, social cards, and the sitemap use
 Drafts resume after a refresh. Each new session keeps its own target snapshot.
 Changes in **Pengaturan** apply to new sessions. Existing sessions and history keep their saved target.
 Legacy positive scores remain available without invented coordinates. Legacy zeros become empty slots that require review.
-Escape dismisses the resume dialog without deleting the draft; use **Lanjutkan sesi tersimpan** to reopen it.
+The resume dialog requires **Lanjutkan** to resume the draft or **Buat ulang sesi** to discard it and return to setup.
 
 The procedural bamboo petung arrow preview remains available at `/arrow-preview`.
 Scoring uses the same model, with a larger ready pose above the box and a shrinking flight animation.
 The DOM target remains usable when WebGL is unavailable. Reduced motion disables flight and impact animation.
 
-Confirmation dialogs support keyboard navigation, focus restoration, and Escape.
+Confirmation dialogs support keyboard navigation and focus restoration. Escape dismisses optional confirmations.
 Escape is blocked while a save or deletion is in progress.
 
 ## Local storage

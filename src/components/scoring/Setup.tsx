@@ -96,7 +96,7 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
             <div>
               <h2>{target.name}</h2>
               <p>{target.rings.length} ring · Maks. {highest.toLocaleString("id-ID")} per panah</p>
-              <Link href="/setting">Ubah target <span aria-hidden="true">→</span></Link>
+              <Link href="/setting?tab=target">Ubah target <span aria-hidden="true">→</span></Link>
             </div>
           </div>
           {mode === "scoring" && (

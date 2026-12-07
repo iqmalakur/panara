@@ -65,6 +65,30 @@
   background: var(--primary);
 }
 
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin-block-end: 16px;
+  border-block-end: 1px solid var(--line);
+}
+
+.settings-tabs button {
+  border: 0;
+  border-block-end: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.settings-tabs button:hover {
+  background: var(--surface-muted);
+}
+
+.settings-tabs [aria-selected="true"] {
+  color: var(--primary);
+  border-block-end-color: currentColor;
+}
+
 .scoring-notice {
   margin-bottom: 16px;
   padding: 12px;

@@ -126,7 +126,7 @@ test("arrows cast shadows from release, idle after impact, and free buffers on n
   const cancel = page.getByRole("dialog", { name: "Batalkan latihan?" });
   await cancel.getByRole("button", { name: "Ya, batalkan" }).click();
 
-  await expect(page.getByRole("heading", { name: "Pengaturan target" })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Scoring" })).toBeVisible();
   expect((await counts()).deletions).toBeGreaterThan(before.deletions);
   expect((await counts()).framebufferDeletions).toBeGreaterThan(before.framebufferDeletions);
 });

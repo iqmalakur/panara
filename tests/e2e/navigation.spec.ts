@@ -27,6 +27,7 @@ test.describe("phone navigation", () => {
     await settings.tap();
 
     await expect(settings).toHaveAttribute("aria-current", "page");
+    await page.getByRole("tab", { name: "Target" }).tap();
     await expect(page.getByRole("heading", { name: "Pengaturan target" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).tap();

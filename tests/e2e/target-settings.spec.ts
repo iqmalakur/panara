@@ -1,8 +1,43 @@
 import { expect, test } from "@playwright/test";
 import { draft, finish, placeArrow, records, resume, seedDraft, storedDraft } from "./helpers";
 
-test("target editor validates positive scores and persists color and geometry", async ({ page }) => {
+test("settings tabs preserve edits and support keyboard and browser navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/setting");
+  const tabs = page.getByRole("tablist", { name: "Kelompok pengaturan" });
+  const scoring = tabs.getByRole("tab", { name: "Scoring" });
+  const display = tabs.getByRole("tab", { name: "Tampilan" });
+  const target = tabs.getByRole("tab", { name: "Target" });
+
+  await expect(scoring).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await scoring.focus();
+  await scoring.press("ArrowRight");
+  await expect(display).toBeFocused();
+  await expect(scoring).toHaveAttribute("aria-selected", "true");
+  await display.press("Enter");
+  await expect(page.getByRole("tabpanel", { name: "Tampilan" })).toBeVisible();
+
+  await display.press("End");
+  await expect(target).toBeFocused();
+  await target.press("Space");
+  await expect(page).toHaveURL("/setting?tab=target");
+  await expect(page.getByRole("tab", { selected: true })).toHaveText("Target");
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  const score = page.getByLabel("Skor ring 1", { exact: true });
+  await score.fill("25");
+
+  await page.goBack();
+  await expect(page.getByRole("tabpanel", { name: "Tampilan" })).toBeVisible();
+  await page.goForward();
+  await expect(score).toHaveValue("25");
+  await page.reload();
+  await expect(target).toHaveAttribute("aria-selected", "true");
+  await expect(score).toHaveValue("6");
+});
+
+test("target editor validates positive scores and persists color and geometry", async ({ page }) => {
+  await page.goto("/setting?tab=target");
   const score = page.getByLabel("Skor ring 1", { exact: true });
   await score.fill("0");
   await expect(page.getByRole("button", { name: "Pakai untuk latihan", exact: true })).toBeDisabled();
@@ -24,7 +59,7 @@ test("target editor validates positive scores and persists color and geometry", 
 });
 
 test("invalid saved target settings remain intact and save errors are visible", async ({ page }) => {
-  await page.goto("/setting");
+  await page.goto("/setting?tab=target");
   await page.evaluate(() => localStorage.setItem("targetSettings", "damaged"));
   await page.reload();
   await expect(page.getByRole("status")).toContainText("tidak dapat dibaca");
@@ -37,7 +72,7 @@ test("invalid saved target settings remain intact and save errors are visible", 
 });
 
 test("custom presets can be saved, copied, and updated independently of the active target", async ({ page }) => {
-  await page.goto("/setting");
+  await page.goto("/setting?tab=target");
   const score = page.getByLabel("Skor ring 1", { exact: true });
   const name = page.getByLabel("Nama preset", { exact: true });
   const presets = page.getByRole("combobox", { name: "Preset tersimpan", exact: true });
@@ -87,7 +122,7 @@ test("custom presets can be saved, copied, and updated independently of the acti
   await expect(page.getByRole("heading", { name: "Indoor 30", exact: true })).toBeVisible();
   await expect(page.getByText(/Maks\. 35 per panah/)).toBeVisible();
 
-  await page.goto("/setting");
+  await page.goto("/setting?tab=target");
   await presets.selectOption({ label: "Indoor 30" });
   await expect(score).toHaveValue("30");
 });
@@ -100,7 +135,7 @@ test("a scoring session keeps its pass threshold through resume and history", as
   const save = settings.getByRole("button", { name: "Simpan", exact: true });
 
   await expect(page.getByRole("heading", { name: "Pengaturan", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Pengaturan target", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pengaturan target", level: 2 })).toHaveCount(0);
   await expect(threshold).toHaveValue("50");
 
   await page.evaluate(() => localStorage.setItem("scoringPassThreshold", "65"));
@@ -239,7 +274,7 @@ test("disabling arrow models uses dots across scoring, results, history, and sha
   await expect(surface).toHaveAttribute("data-arrow-renderer", "ready");
 
   const settingsTab = await context.newPage();
-  await settingsTab.goto("/setting");
+  await settingsTab.goto("/setting?tab=tampilan");
   const toggle = settingsTab.getByRole("switch", { name: "Model panah 3D" });
   await expect(toggle).toBeChecked();
   await settingsTab.getByText("Model panah 3D", { exact: true }).click();

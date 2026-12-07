@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { DisplaySettings } from "@/components/settings/DisplaySettings";
-import { ScoringSettings } from "@/components/settings/ScoringSettings";
-import { TargetSettings } from "@/components/settings/TargetSettings";
+import { Suspense } from "react";
+import { SettingsTabs } from "@/components/settings/SettingsTabs";
 
 export const metadata: Metadata = {
   title: "Pengaturan | Panara",
@@ -15,11 +14,9 @@ export default function SettingPage() {
         <h1>Pengaturan</h1>
       </header>
 
-      <div className="grid gap-6 sm:gap-8">
-        <ScoringSettings />
-        <DisplaySettings />
-        <TargetSettings />
-      </div>
+      <Suspense>
+        <SettingsTabs />
+      </Suspense>
     </main>
   );
 }

@@ -281,7 +281,7 @@ test("scoring requires earlier ends before allowing advancement and finish", asy
   const first = [{ id: "1:1", status: "empty" }, draft.ends[0][1]];
   const second = draft.ends[0].map((entry, index) => ({ ...entry, id: `2:${index + 1}` }));
   const third = draft.ends[0].map((entry, index) => ({ ...entry, id: `3:${index + 1}` }));
-  await seedDraft(page, { ...draft, endCount: 3, currentEnd: 2, ends: [first, second, third] });
+  await seedDraft(page, { ...draft, title: "", endCount: 3, currentEnd: 2, ends: [first, second, third] });
   await page.getByRole("dialog", { name: "Lanjutkan skoring?" }).getByRole("button", { name: "Lanjutkan" }).click();
 
   const next = page.getByRole("button", { name: "Lanjut", exact: true });
@@ -297,4 +297,10 @@ test("scoring requires earlier ends before allowing advancement and finish", asy
   await page.getByRole("main").getByRole("button", { name: "Selesai", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Selesai", exact: true }).click();
   await expect(page.getByRole("region", { name: "Hasil Latihan" })).toContainText("Batas lulus 50%");
+
+  await page.goto("/history");
+  const historyEntry = page.getByRole("link", { name: /^Lihat detail Scoring 18 m · / });
+  await expect(historyEntry).toBeVisible();
+  await historyEntry.click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Scoring 18 m · / })).toBeVisible();
 });

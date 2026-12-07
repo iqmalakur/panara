@@ -4,27 +4,27 @@ export const endNoteSections = [
   {
     key: "stance",
     label: "Stance",
-    placeholder: "Contoh: Pijakan kaki depan terasa kurang stabil.",
+    placeholder: "Contoh: Kedua kaki sejajar dengan target.",
   },
   {
     key: "aim",
     label: "Aim",
-    placeholder: "Contoh: Bidikan sering bergeser ke kiri.",
+    placeholder: "Contoh: Panah bergeser ke kanan saat membidik tengah target.",
   },
   {
     key: "release",
     label: "Release",
-    placeholder: "Contoh: Lepasan terasa terburu-buru.",
+    placeholder: "Contoh: Rilisnya kurang mulus.",
   },
   {
     key: "khatra",
     label: "Khatra",
-    placeholder: "Contoh: Gerakan busur setelah lepas terasa kaku.",
+    placeholder: "Contoh: Gerakan busur saat menggunakan khatra terasa lebih terkendali.",
   },
   {
     key: "additional",
     label: "Catatan tambahan",
-    placeholder: "Contoh: Angin dari kiri terasa di akhir rambahan.",
+    placeholder: "Contoh: Otot mulai terasa capek.",
   },
 ] as const;
 
@@ -32,12 +32,12 @@ export const practiceNoteSections = [
   {
     key: "self",
     label: "Catatan sendiri",
-    placeholder: "Contoh: Saya lebih tenang di rambahan terakhir.",
+    placeholder: "Contoh: Latihan kali ini terasa lebih baik dari sebelumnya.",
   },
   {
     key: "coach",
     label: "Catatan pelatih",
-    placeholder: "Contoh: Pelatih menyarankan agar ritme tetap konsisten.",
+    placeholder: "Contoh: Stance kurang konsisten.",
   },
 ] as const;
 

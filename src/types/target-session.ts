@@ -1,5 +1,6 @@
 import type { TargetConfig, TargetPoint } from "./target";
 import type { EndNoteFields } from "../lib/notes";
+import type { PassThreshold } from "../lib/scoring-settings";
 
 export type ArrowEntry =
   | { id: string; status: "empty" }
@@ -21,8 +22,8 @@ export interface SetupDraft extends SessionSetup {
 export type SessionMode = "scoring" | "practice";
 
 export type SessionModeFields =
-  | { mode?: "scoring"; arrowCount: number; minimumPassedScore?: number }
-  | { mode: "practice"; arrowCount?: never; minimumPassedScore?: never };
+  | { mode?: "scoring"; arrowCount: number; passThreshold?: PassThreshold; minimumPassedScore?: number }
+  | { mode: "practice"; arrowCount?: never; passThreshold?: never; minimumPassedScore?: never };
 
 export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionModeFields & EndNoteFields & {
   sessionId: string;

@@ -130,11 +130,16 @@ test.describe("short touchscreen", () => {
   test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true });
 
   test("practice starts with five arrows and supports adding and deleting a shot", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("scoringPassThreshold", JSON.stringify({ type: "points", value: 121 }));
+    });
     await page.goto("/");
     const sessionName = page.getByLabel("Nama sesi (opsional)");
+    const start = page.getByRole("button", { name: "Mulai latihan" });
     await expect(page.getByRole("radio", { name: "Scoring" })).toBeChecked();
     await expect(page.getByRole("group", { name: "Panah per rambahan" })).toBeVisible();
     await expect(sessionName).toHaveAttribute("placeholder", /^Scoring 8 m · /);
+    await expect(start).toBeDisabled();
     await page.getByRole("radio", { name: "Latihan" }).check();
 
     await expect(page.getByLabel("Jarak (meter)")).toBeVisible();
@@ -142,7 +147,10 @@ test.describe("short touchscreen", () => {
     await expect(sessionName).toHaveAttribute("placeholder", /^Latihan 8 m · /);
     await expect(page.getByRole("group", { name: "Panah per rambahan" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Skor maksimal" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Mulai latihan" }).click();
+    await start.click();
+    const activeDraft = await storedDraft(page);
+    expect(activeDraft.mode).toBe("practice");
+    expect(activeDraft).not.toHaveProperty("passThreshold");
 
     const slots = page.locator("[data-slot-id]");
     const board = page.getByTestId("scoring-box");

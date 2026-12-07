@@ -20,6 +20,16 @@ async function check() {
   session.ends[0][0] = { ...miss, id: session.ends[0][0].id };
 
   assert.equal(isValidTargetSession(session), true);
+  const fixed = { ...session, passThreshold: { type: "points" as const, value: 24 } };
+  assert.ok(isValidTargetSession(fixed));
+  assert.deepEqual(scoreProjection(fixed).passThreshold, fixed.passThreshold);
+  assert.equal(isValidTargetSession({ ...fixed, passThreshold: { type: "points", value: 25 } }), false);
+  assert.equal(isValidTargetSession({ ...fixed, passThreshold: { type: "points", value: -1 } }), false);
+  assert.equal(isValidTargetSession({ ...fixed, passThreshold: { type: "percentage", value: 101 } }), false);
+  assert.equal(isValidTargetSession({ ...fixed, passThreshold: { type: "unknown", value: 1 } }), false);
+  assert.deepEqual(scoreProjection({ ...session, minimumPassedScore: 75 }).passThreshold, {
+    type: "percentage", value: 75,
+  });
   assert.equal(isValidTargetSession({ ...session, endNotes: ["Fokus pada tarikan"] }), true);
   assert.equal(isValidTargetSession({ ...session, endNotes: [null] }), false);
   assert.equal(isValidTargetSession({ ...session, endNotes: ["a", "b", "c"] }), false);
@@ -78,6 +88,7 @@ assert.equal(isValidTargetSession(largePractice), true);
 assert.equal(scoreProjection(largePractice).mode, "practice");
 assert.equal(scoreProjection(largePractice).userScores[20].length, 121);
 assert.equal(isValidTargetSession({ ...largePractice, arrowCount: 1 }), false);
+assert.equal(isValidTargetSession({ ...largePractice, passThreshold: { type: "points", value: 1 } }), false);
 assert.equal(isValidTargetSession({ ...largePractice, mode: "unknown" }), false);
 assert.equal(isValidTargetSession({ ...largePractice, currentEnd: 22 }), false);
 assert.equal(isValidTargetSession({ ...largePractice, endCount: 1, currentEnd: 1, ends: [[]] }), false);

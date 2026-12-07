@@ -6,12 +6,14 @@ import type { SessionMode, SetupDraft } from "@/types/target-session";
 import type { TargetConfig } from "@/types/target";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { isValidDistance } from "@/lib/practice-validation";
-import { isValidSetupDraft } from "@/lib/target-session";
+import { formatPassThreshold, type PassThreshold } from "@/lib/scoring-settings";
+import { getScoringMaxScore, isValidSetupDraft } from "@/lib/target-session";
 import { TargetBoard } from "./TargetBoard";
 
 export interface SetupProps {
   setup: SetupDraft;
   target: TargetConfig;
+  passThreshold: PassThreshold;
   disabled: boolean;
   onEdit: (setup: SetupDraft) => void;
   onStart: (mode: SessionMode) => void;
@@ -43,18 +45,46 @@ function SetupCounts({ setup, onEdit }: Pick<SetupProps, "setup" | "onEdit">) {
   );
 }
 
-export function Setup({ setup, target, disabled, onEdit, onStart }: SetupProps) {
+function ScoringSummary({ setup, passThreshold, maxScore, thresholdBlocked }:
+  Pick<SetupProps, "setup" | "passThreshold"> & { maxScore: number; thresholdBlocked: boolean }) {
+  return (
+    <>
+      <div className="setup-maximum">
+        <div>
+          <h3>Skor maksimal</h3>
+          <p>
+            {isValidDistance(setup.distance) && `${setup.distance} m · `}
+            {setup.endCount} rambahan × {setup.arrowCount} panah
+          </p>
+          <p>Batas lulus {formatPassThreshold(passThreshold)}</p>
+        </div>
+        <strong>{maxScore.toLocaleString("id-ID")}</strong>
+      </div>
+      {thresholdBlocked && (
+        <p className="text-sm" role="alert">
+          Skor maksimal di bawah batas lulus. Tambah rambahan atau panah, atau ubah batas di{" "}
+          <Link href="/setting" className="underline">Pengaturan</Link>.
+        </p>
+      )}
+    </>
+  );
+}
+
+export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart }: SetupProps) {
   const [mode, setMode] = useState<SessionMode>("scoring");
   const [distanceError, setDistanceError] = useState(false);
   const [date] = useState(() => new Date());
   const highest = Math.max(...target.rings.map((ring) => ring.score));
+  const maxScore = getScoringMaxScore(setup, target);
+  const thresholdBlocked = mode === "scoring" && passThreshold.type === "points"
+    && passThreshold.value > maxScore;
 
   return (
     <form
       className="scoring-setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (isValidSetupDraft(setup)) onStart(mode);
+        if (!thresholdBlocked && isValidSetupDraft(setup)) onStart(mode);
       }}
     >
       <fieldset className="setup-layout" disabled={disabled}>
@@ -70,18 +100,11 @@ export function Setup({ setup, target, disabled, onEdit, onStart }: SetupProps) 
             </div>
           </div>
           {mode === "scoring" && (
-            <div className="setup-maximum">
-              <div>
-                <h3>Skor maksimal</h3>
-                <p>
-                  {isValidDistance(setup.distance) && `${setup.distance} m · `}
-                  {setup.endCount} rambahan × {setup.arrowCount} panah
-                </p>
-              </div>
-              <strong>{(highest * setup.arrowCount * setup.endCount).toLocaleString("id-ID")}</strong>
-            </div>
+            <ScoringSummary
+              setup={setup} passThreshold={passThreshold} maxScore={maxScore} thresholdBlocked={thresholdBlocked}
+            />
           )}
-          <button className="scoring-primary scoring-start" type="submit">
+          <button className="scoring-primary scoring-start" type="submit" disabled={thresholdBlocked}>
             Mulai latihan <span aria-hidden="true">→</span>
           </button>
         </section>

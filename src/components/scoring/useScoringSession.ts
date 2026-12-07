@@ -7,10 +7,13 @@ import { getEndNote, type EndNoteSections, type NoteSections } from "@/lib/notes
 import { db, type Practice } from "@/lib/db";
 import { createTarget, prepareTargetSettings, readTargetSettings } from "@/lib/target-settings";
 import {
-  advanceTargetSession, createTargetSession, finishEndCount, firstIncompleteEnd, isValidSetupDraft, scoreProjection,
+  advanceTargetSession, createTargetSession, finishEndCount, firstIncompleteEnd, getScoringMaxScore,
+  isValidSetupDraft, scoreProjection,
 } from "@/lib/target-session";
 import { DEFAULT_SETUP, loadScoringState, saveScoringDraft, STORAGE_WARNING } from "@/lib/scoring-storage";
-import { readScoringPassThreshold } from "@/lib/scoring-settings";
+import {
+  DEFAULT_PASS_THRESHOLD, readScoringPassThreshold, SCORING_PASS_THRESHOLD_KEY,
+} from "@/lib/scoring-settings";
 
 type Dialog = (Omit<AlertProps, "show" | "onCancel"> & {
   failureMessage?: string;
@@ -49,6 +52,18 @@ function useScoringDialog() {
 function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
   const [setup, setSetup] = useState(DEFAULT_SETUP);
   const [target, setTarget] = useState(createTarget);
+  const [passThreshold, setPassThreshold] = useState(DEFAULT_PASS_THRESHOLD);
+
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === SCORING_PASS_THRESHOLD_KEY || event.key === null) {
+        setPassThreshold(readScoringPassThreshold());
+      }
+    }
+
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const editSetup = (next: SetupDraft) => {
     setSetup(next);
@@ -67,14 +82,17 @@ function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
     }
 
     setTarget(settings.target);
-    const minimumPassedScore = mode === "scoring" ? readScoringPassThreshold() : undefined;
+    const threshold = mode === "scoring" ? readScoringPassThreshold() : undefined;
+    if (threshold) setPassThreshold(threshold);
+    if (threshold?.type === "points" && threshold.value > getScoringMaxScore(setup, settings.target)) return;
+
     return {
-      session: createTargetSession(setup, settings.target, mode, minimumPassedScore),
+      session: createTargetSession(setup, settings.target, mode, threshold),
       settingsSaved: settings.saved,
     };
   };
 
-  return { setup, setSetup, target, setTarget, editSetup, prepareSession };
+  return { setup, setSetup, target, setTarget, passThreshold, setPassThreshold, editSetup, prepareSession };
 }
 
 function prepareFinish(
@@ -136,7 +154,9 @@ export function useScoringSession() {
   const [session, setSession] = useState<TargetSession | null>(null);
   const [result, setResult] = useState<Practice | null>(null);
   const [message, setMessage] = useState("");
-  const { setup, setSetup, target, setTarget, editSetup, prepareSession } = useScoringSetup(setMessage);
+  const {
+    setup, setSetup, target, setTarget, passThreshold, setPassThreshold, editSetup, prepareSession,
+  } = useScoringSetup(setMessage);
   const { setDialog, ...dialogs } = useScoringDialog();
   const [cleanupFailed, setCleanupFailed] = useState(false);
   const latest = useRef<TargetSession | null>(null);
@@ -197,6 +217,7 @@ export function useScoringSession() {
     setInitial(loaded);
     setSetup(loaded.setup);
     setTarget(loaded.target);
+    setPassThreshold(readScoringPassThreshold());
     setMessage(loaded.message);
     if (loaded.completed) clearDraft();
     if (loaded.session) promptResume(loaded.session, loaded.converted);
@@ -256,7 +277,7 @@ export function useScoringSession() {
     setResult((current) => current?.id === id ? updated : current);
   };
   return {
-    ...dialogs, setDialog, initial, setup, target, session, result, message, cleanupFailed,
+    ...dialogs, setDialog, initial, setup, target, passThreshold, session, result, message, cleanupFailed,
     editSetup, start, updateEnd, updateEndNote, saveResultNote, clearDraft, discard,
     requestFinish: () => {
       const current = getFinishSession();
@@ -275,6 +296,7 @@ export function useScoringSession() {
       latest.current = null;
       setSession(null);
       setResult(null);
+      setPassThreshold(readScoringPassThreshold());
       try { setTarget(readTargetSettings(localStorage)); }
       catch { setMessage("Target tidak dapat dibaca. Periksa dan simpan ulang melalui Pengaturan."); }
     },

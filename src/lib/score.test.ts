@@ -53,6 +53,21 @@ const atThreshold = {
 assert.equal(calculateScore(atThreshold).isPassed, true);
 assert.equal(calculateScore({ ...atThreshold, minimumPassedScore: 30 }).isPassed, false);
 
+const fixedPoints = {
+  ...practice,
+  endCount: 5,
+  arrowCount: 4,
+  passThreshold: { type: "points" as const, value: 50 },
+};
+
+assert.deepEqual(calculateScore({ ...fixedPoints, userScores: [[50]] }), {
+  maxScore: 120,
+  totalScore: 50,
+  percentage: 50 / 120 * 100,
+  isPassed: true,
+});
+assert.equal(calculateScore({ ...fixedPoints, userScores: [[49]] }).isPassed, false);
+
 const openPractice = {
   mode: "practice" as const,
   endCount: 2,

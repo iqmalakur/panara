@@ -262,6 +262,7 @@ export function Main() {
             </header>
             <Setup
               setup={scoring.setup} target={scoring.target}
+              passThreshold={scoring.passThreshold}
               disabled={scoring.initial.blocked || scoring.initial.settingsError}
               onEdit={scoring.editSetup} onStart={scoring.start}
             />

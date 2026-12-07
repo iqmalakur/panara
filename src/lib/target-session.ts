@@ -6,7 +6,9 @@ import { classifyPoint } from "./target-geometry";
 import { createTarget, isRecord, isValidTarget } from "./target-settings";
 import { getSessionSetup, isValidDistance, isValidSession } from "./practice-validation";
 import { getSessionId } from "./practice-session";
-import { DEFAULT_MINIMUM_PASSED_SCORE, isValidMinimumPassedScore } from "./scoring-settings";
+import {
+  DEFAULT_PASS_THRESHOLD, getSessionPassThreshold, isValidPassThreshold,
+} from "./scoring-settings";
 import { getEndNote, hasNoteText, isValidEndNoteMap } from "./notes";
 
 export function validCounts(value: unknown): value is SessionSetup {
@@ -19,6 +21,10 @@ export function validCounts(value: unknown): value is SessionSetup {
 export function isValidSetupDraft(value: unknown): value is SetupDraft {
   return validCounts(value) && isRecord(value) && value.schemaVersion === 2
     && typeof value.title === "string" && isValidDistance(value.distance);
+}
+
+export function getScoringMaxScore(setup: SessionSetup, target: TargetConfig) {
+  return Math.max(...target.rings.map((ring) => ring.score)) * setup.endCount * setup.arrowCount;
 }
 
 export function emptyEnds(setup: SessionSetup): ArrowEntry[][] {
@@ -35,7 +41,7 @@ export function createTargetSession(
   setup: SetupDraft,
   target: TargetConfig,
   mode: SessionMode,
-  minimumPassedScore = DEFAULT_MINIMUM_PASSED_SCORE,
+  passThreshold = DEFAULT_PASS_THRESHOLD,
 ): TargetSession {
   const { endCount, arrowCount, ...metadata } = setup;
   const session = {
@@ -48,7 +54,7 @@ export function createTargetSession(
 
   return mode === "practice"
     ? { ...session, mode, endCount: 1, ends: [emptyEnd(1, 5)] }
-    : { ...session, endCount, arrowCount, minimumPassedScore, ends: emptyEnds(setup) };
+    : { ...session, endCount, arrowCount, passThreshold, ends: emptyEnds(setup) };
 }
 
 export function entryScore(entry: ArrowEntry) {
@@ -62,13 +68,9 @@ export function entryLabel(entry: ArrowEntry) {
 }
 
 export function scoreProjection(session: TargetSession) {
-  const { minimumPassedScore } = session;
   const modeFields: SessionModeFields = session.mode === "practice"
     ? { mode: session.mode }
-    : {
-      arrowCount: session.arrowCount,
-      ...(minimumPassedScore === undefined ? {} : { minimumPassedScore }),
-    };
+    : { arrowCount: session.arrowCount, passThreshold: getSessionPassThreshold(session) };
 
   return {
     ...modeFields,
@@ -113,14 +115,18 @@ export function isValidTargetSession(value: unknown): value is TargetSession {
   if (!validEndNotes(value.endNotes, value.ends.length)
     || !isValidEndNoteMap(value.endNoteSections, value.ends.length)) return false;
 
+  const { minimumPassedScore, passThreshold, targetSnapshot: target } = value;
   if (value.mode === "practice") {
-    if (value.arrowCount !== undefined || value.minimumPassedScore !== undefined) return false;
+    if (value.arrowCount !== undefined || minimumPassedScore !== undefined || passThreshold !== undefined) return false;
   } else if ((value.mode !== undefined && value.mode !== "scoring") || !validCounts(value)) {
     return false;
+  } else if (passThreshold !== undefined && (!isValidPassThreshold(passThreshold)
+    || (passThreshold.type === "points" && passThreshold.value > getScoringMaxScore(value, target)))) {
+    return false;
   }
-  if (value.minimumPassedScore !== undefined && !isValidMinimumPassedScore(value.minimumPassedScore)) return false;
+  if (minimumPassedScore !== undefined
+    && !isValidPassThreshold({ type: "percentage", value: minimumPassedScore })) return false;
 
-  const target = value.targetSnapshot;
   const ids = new Set<string>();
   return value.ends.every((end) => Array.isArray(end) && end.length > 0
     && (value.mode === "practice" || end.length === value.arrowCount)

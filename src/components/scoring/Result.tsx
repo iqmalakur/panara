@@ -1,19 +1,12 @@
 import { calculateScore, type PracticeScores } from "@/lib/score";
-import { DEFAULT_MINIMUM_PASSED_SCORE } from "@/lib/scoring-settings";
+import { formatPassThreshold, getSessionPassThreshold } from "@/lib/scoring-settings";
 
 export interface ResultProps {
   practice: PracticeScores;
-  minimumPassedScore?: number;
 }
 
-export function Result({
-  practice,
-  minimumPassedScore = practice.minimumPassedScore ?? DEFAULT_MINIMUM_PASSED_SCORE,
-}: ResultProps) {
-  const { maxScore, totalScore, percentage, isPassed } = calculateScore(
-    practice,
-    minimumPassedScore,
-  );
+export function Result({ practice }: ResultProps) {
+  const { maxScore, totalScore, percentage, isPassed } = calculateScore(practice);
   const progress = Math.min(100, Math.max(0, percentage));
   const scoreSize = String(totalScore).length > 6
     ? "text-xl sm:text-3xl"
@@ -57,7 +50,9 @@ export function Result({
           <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
         {isPassed !== null && (
-          <p className="mt-2 text-xs text-ink-muted">Batas lulus {minimumPassedScore}%</p>
+          <p className="mt-2 text-xs text-ink-muted">
+            Batas lulus {formatPassThreshold(getSessionPassThreshold(practice))}
+          </p>
         )}
       </div>
     </div>

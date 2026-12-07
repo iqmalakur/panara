@@ -103,6 +103,10 @@ test("a scoring session keeps its pass threshold through resume and history", as
   await expect(page.getByRole("heading", { name: "Pengaturan target", level: 2 })).toBeVisible();
   await expect(threshold).toHaveValue("50");
 
+  await page.evaluate(() => localStorage.setItem("scoringPassThreshold", "65"));
+  await page.reload();
+  await expect(threshold).toHaveValue("65");
+
   await threshold.fill("101");
   await expect(save).toBeDisabled();
   await threshold.fill("75");
@@ -118,7 +122,7 @@ test("a scoring session keeps its pass threshold through resume and history", as
   await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
   await page.getByRole("button", { name: "Mulai latihan" }).click();
 
-  expect((await storedDraft(page)).minimumPassedScore).toBe(75);
+  expect((await storedDraft(page)).passThreshold).toEqual({ type: "percentage", value: 75 });
 
   const otherTab = await context.newPage();
   await otherTab.goto("/setting");
@@ -147,7 +151,72 @@ test("a scoring session keeps its pass threshold through resume and history", as
 
   await page.goto("/");
   await page.getByRole("button", { name: "Mulai latihan" }).click();
-  expect((await storedDraft(page)).minimumPassedScore).toBe(40);
+  expect((await storedDraft(page)).passThreshold).toEqual({ type: "percentage", value: 40 });
+});
+
+test("fixed points gate Scoring setup and stay with the session", async ({ page, context }) => {
+  await page.goto("/setting");
+  const settings = page.getByRole("region", { name: "Scoring", exact: true });
+  const type = settings.getByRole("combobox", { name: "Jenis batas lulus" });
+  const points = settings.getByRole("spinbutton", { name: "Batas lulus (poin)" });
+  const save = settings.getByRole("button", { name: "Simpan", exact: true });
+
+  await type.selectOption("points");
+  await points.fill("-1");
+  await expect(save).toBeDisabled();
+  await points.fill("120");
+  await expect(save).toBeEnabled();
+  await points.fill("12");
+  await save.click();
+  await expect(settings.getByRole("status")).toContainText("berhasil disimpan");
+  await page.reload();
+
+  await expect(type).toHaveValue("points");
+  await expect(points).toHaveValue("12");
+  await page.evaluate(() => localStorage.setItem("setup", JSON.stringify({
+    schemaVersion: 2, title: "Uji poin tetap", distance: 8, endCount: 1, arrowCount: 1,
+  })));
+  await page.goto("/");
+  const start = page.getByRole("button", { name: "Mulai latihan" });
+
+  await expect(page.getByText("Batas lulus 12 poin", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Skor maksimal di bawah batas lulus");
+  await expect(start).toBeDisabled();
+  expect(await storedDraft(page)).toBeNull();
+
+  await page.getByRole("radio", { name: "Latihan", exact: true }).check();
+  await expect(page.getByText("Batas lulus 12 poin", { exact: true })).toHaveCount(0);
+  await expect(start).toBeEnabled();
+  await page.getByRole("radio", { name: "Scoring", exact: true }).check();
+  await expect(start).toBeDisabled();
+  await page.getByRole("button", { name: "Tambah panah", exact: true }).click();
+  await expect(start).toBeEnabled();
+  await start.click();
+
+  expect((await storedDraft(page)).passThreshold).toEqual({ type: "points", value: 12 });
+  const settingsTab = await context.newPage();
+  await settingsTab.goto("/setting");
+  const otherSettings = settingsTab.getByRole("region", { name: "Scoring", exact: true });
+  await otherSettings.getByRole("combobox", { name: "Jenis batas lulus" }).selectOption("percentage");
+  await otherSettings.getByRole("spinbutton", { name: "Batas lulus (%)" }).fill("100");
+  await otherSettings.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(otherSettings.getByRole("status")).toContainText("berhasil disimpan");
+  await settingsTab.close();
+
+  await page.reload();
+  await resume(page);
+  await placeArrow(page);
+  await placeArrow(page);
+  await finish(page);
+
+  const result = page.getByRole("region", { name: "Hasil Latihan" });
+  await expect(result).toContainText("Batas lulus 12 poin");
+  await expect(result.getByText("Lulus", { exact: true })).toBeVisible();
+  expect((await records(page)).practices[0].passThreshold).toEqual({ type: "points", value: 12 });
+
+  await page.goto("/history");
+  await page.getByRole("link", { name: "Lihat detail Uji poin tetap" }).click();
+  await expect(page.getByText("Batas lulus 12 poin", { exact: true })).toBeVisible();
 });
 
 test("disabling arrow models uses dots across scoring, results, history, and share", async ({ page, context }) => {

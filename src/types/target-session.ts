@@ -1,4 +1,5 @@
 import type { TargetConfig, TargetPoint } from "./target";
+import type { EndNoteFields } from "../lib/notes";
 
 export type ArrowEntry =
   | { id: string; status: "empty" }
@@ -23,11 +24,10 @@ export type SessionModeFields =
   | { mode?: "scoring"; arrowCount: number; minimumPassedScore?: number }
   | { mode: "practice"; arrowCount?: never; minimumPassedScore?: never };
 
-export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionModeFields & {
+export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionModeFields & EndNoteFields & {
   sessionId: string;
   currentEnd: number;
   isStarted: true;
   targetSnapshot: TargetConfig;
   ends: ArrowEntry[][];
-  endNotes?: string[];
 };

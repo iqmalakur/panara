@@ -2,8 +2,13 @@ import Dexie, { Table } from "dexie";
 import type { TargetConfig } from "../types/target";
 import type { ArrowEntry, SessionModeFields } from "../types/target-session";
 import { completeEnd, isValidTargetSession, scoreProjection, validEndNotes } from "./target-session";
+import {
+  applyNoteEdits, endNoteSections, getEndNote, getPracticeNote, isValidEndNoteMap,
+  isValidNoteSections, practiceNoteSections,
+  type EndNoteFields, type NoteSections, type PracticeNoteFields,
+} from "./notes";
 
-export type Practice = SessionModeFields & {
+export type Practice = SessionModeFields & EndNoteFields & PracticeNoteFields & {
   id?: number;
   createdAt: Date;
   endCount: number;
@@ -16,18 +21,19 @@ export type Practice = SessionModeFields & {
   schemaVersion?: 2;
   targetSnapshot?: TargetConfig;
   ends?: ArrowEntry[][];
-  note?: string;
-  endNotes?: string[];
 };
 
 function validatePractice(practice: Practice) {
-  if (practice.note !== undefined && typeof practice.note !== "string") {
+  if ((practice.note !== undefined && typeof practice.note !== "string")
+    || (practice.practiceNoteSections !== undefined
+      && !isValidNoteSections(practice.practiceNoteSections, practiceNoteSections))) {
     throw new Error("Invalid practice note");
   }
   if ((practice.mode === undefined || practice.mode === "scoring")
     && practice.schemaVersion === undefined
     && practice.targetSnapshot === undefined && practice.ends === undefined) {
-    if (!validEndNotes(practice.endNotes, practice.userScores.length)) {
+    if (!validEndNotes(practice.endNotes, practice.userScores.length)
+      || !isValidEndNoteMap(practice.endNoteSections, practice.userScores.length)) {
       throw new Error("Invalid end notes");
     }
     return practice;
@@ -97,7 +103,7 @@ export class ArcherScoreDB extends Dexie {
     return practice ? validatePractice(practice) : undefined;
   }
 
-  async updatePracticeNote(id: number, note: string, endIndex?: number): Promise<Practice> {
+  async updatePracticeNote(id: number, edits: NoteSections, endIndex?: number): Promise<Practice> {
     return this.transaction("rw", this.practices, async () => {
       const practice = await this.getPractice(id);
       if (!practice) throw new Error("Practice no longer exists");
@@ -106,10 +112,16 @@ export class ArcherScoreDB extends Dexie {
         throw new Error("Invalid practice end");
       }
 
-      const changes = endIndex === undefined ? { note } : {
-        endNotes: practice.userScores.map((_, index) =>
-          index === endIndex ? note : (practice.endNotes?.[index] ?? "")
-        ),
+      const sections = endIndex === undefined ? practiceNoteSections : endNoteSections;
+      if (!isValidNoteSections(edits, sections)) throw new Error("Invalid note edits");
+
+      const changes = endIndex === undefined ? {
+        practiceNoteSections: applyNoteEdits(getPracticeNote(practice), edits),
+      } : {
+        endNoteSections: {
+          ...practice.endNoteSections,
+          [endIndex]: applyNoteEdits(getEndNote(practice, endIndex), edits),
+        },
       };
       const updated = validatePractice({ ...practice, ...changes });
       await this.practices.update(id, changes);

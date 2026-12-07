@@ -7,6 +7,7 @@ import { classifyPoint } from "./target-geometry";
 import { createTarget } from "./target-settings";
 import { getSessionId } from "./practice-session";
 import type { TargetSession } from "../types/target-session";
+import { getEndNote, getPracticeNote, hasNoteText } from "./notes";
 
 async function check() {
   const targetSnapshot = createTarget();
@@ -22,6 +23,11 @@ async function check() {
   assert.equal(isValidTargetSession({ ...session, endNotes: ["Fokus pada tarikan"] }), true);
   assert.equal(isValidTargetSession({ ...session, endNotes: [null] }), false);
   assert.equal(isValidTargetSession({ ...session, endNotes: ["a", "b", "c"] }), false);
+  assert.equal(isValidTargetSession({ ...session, endNoteSections: { 1: { release: "Rileks" } } }), true);
+  assert.equal(isValidTargetSession({ ...session, endNoteSections: { 2: { release: "Rileks" } } }), false);
+  assert.equal(isValidTargetSession({ ...session, endNoteSections: { "01": {} } }), false);
+  assert.equal(isValidTargetSession({ ...session, endNoteSections: { 0: { coach: "Rileks" } } }), false);
+  assert.equal(isValidTargetSession({ ...session, endNoteSections: { 0: { release: 1 } } }), false);
   assert.deepEqual(scoreProjection(session).userScores, [[0, 0], [0, 0]]);
   assert.equal(isValidTargetSession({
     ...session, ends: [[{ id: "1:1", status: "miss" }], []],
@@ -43,6 +49,9 @@ async function check() {
   ]]);
   await assert.rejects(restoreTargetSession({ ...session, ends: [] }));
   await assert.rejects(restoreTargetSession({ ...session, schemaVersion: 3 }));
+  const note = "Jaga posisi kaki.\nPeriksa jarak.";
+  const withText = await restoreTargetSession({ ...session, endNotes: [note] });
+  assert.deepEqual(getEndNote(withText.session, 0), { additional: note });
   console.log("target session: all checks passed");
 }
 
@@ -92,6 +101,12 @@ assert.equal(firstIncompleteEnd(advanced.ends, finishEndCount(advanced)), 0);
 const noted = { ...advanced, endNotes: ["", "Periksa posisi kaki"] };
 assert.equal(finishEndCount(noted), 2);
 assert.equal(firstIncompleteEnd(noted.ends, finishEndCount(noted)), 2);
+
+assert.equal(finishEndCount({ ...advanced, endNoteSections: { 1: { release: "Rileks" } } }), 2);
+assert.equal(finishEndCount({ ...advanced, endNoteSections: { 1: { release: "  \n" } } }), 1);
+assert.equal(finishEndCount({ ...noted, endNoteSections: { 1: {} } }), 1);
+assert.deepEqual(getPracticeNote({ note: "Fokus\nKonsisten" }), { self: "Fokus\nKonsisten" });
+assert.equal(hasNoteText(getPracticeNote({ note: "Catatan lama", practiceNoteSections: {} })), false);
 
 const partial = { ...advanced, ends: [complete, [{ ...complete[0], id: "2:1" }, advanced.ends[1][1]]] };
 assert.equal(finishEndCount(partial), 2);

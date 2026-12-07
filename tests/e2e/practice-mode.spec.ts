@@ -37,25 +37,52 @@ async function storePractice(page: Page, practice: Practice) {
   }), practice);
 }
 
-test("legacy history accepts an end note without changing the saved scores", async ({ page }) => {
+test("legacy history preserves and clears notes without changing the saved scores", async ({ page }) => {
   await page.goto("/history");
   await expect(page.getByRole("heading", { name: "Belum Ada Riwayat" })).toBeVisible();
+  const legacyPracticeText = "Fokus pada latihan";
+  const legacyEndText = "Evaluasi postur\nKaki depan stabil";
   const legacy: Practice = {
     id: 1, createdAt: new Date(), arrowCount: 2, endCount: 1,
     targetScores: [3, 6], userScores: [[6, 3]],
+    note: legacyPracticeText,
+    endNotes: [legacyEndText],
   };
   await storePractice(page, legacy);
   await page.goto("/history?id=1");
 
-  await page.getByRole("button", { name: "Tambah catatan rambahan 1" }).click();
+  const end = page.getByRole("article").filter({ hasText: "Rambahan 1" });
+  await expect(end.getByRole("term")).toHaveText("Catatan tambahan");
+  await expect(end.getByRole("definition")).toHaveText(legacyEndText);
+  await expect(page.getByRole("term").filter({ hasText: "Catatan sendiri" })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: legacyPracticeText })).toBeVisible();
+
+  await end.getByRole("button", { name: "Edit catatan rambahan 1" }).click();
   const dialog = page.getByRole("dialog", { name: "Catatan rambahan 1" });
-  await dialog.getByRole("textbox").fill("Evaluasi postur");
+  await dialog.getByRole("button", { name: "Release", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "Release" }).fill("Lepasan rileks");
   await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
 
-  await expect(page.getByText("Evaluasi postur", { exact: true })).toBeVisible();
-  expect((await records(page)).practices).toEqual([{ ...legacy, endNotes: ["Evaluasi postur"] }]);
+  await expect(end.getByRole("term")).toHaveText(["Release", "Catatan tambahan"]);
+  const practiceDialog = page.getByRole("dialog", { name: "Catatan latihan", exact: true });
+  await page.getByRole("button", { name: "Edit catatan latihan" }).click();
+  await practiceDialog.getByRole("button", { name: "Catatan sendiri", exact: true }).click();
+  const self = practiceDialog.getByRole("textbox", { name: "Catatan sendiri" });
+  await expect(self).toHaveValue(legacyPracticeText);
+  await self.clear();
+  await practiceDialog.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(practiceDialog).toBeHidden();
+  await page.reload();
+
+  await expect(end.getByRole("definition")).toHaveText(["Lepasan rileks", legacyEndText]);
+  await expect(page.getByRole("definition").filter({ hasText: legacyPracticeText })).toHaveCount(0);
+  expect((await records(page)).practices).toEqual([{
+    ...legacy,
+    practiceNoteSections: {},
+    endNoteSections: { 0: { release: "Lepasan rileks", additional: legacyEndText } },
+  }]);
 });
 
 test("history and share use the actual arrow counts from a completed practice", async ({ page }) => {
@@ -186,6 +213,21 @@ test("practice keeps each end count and omits a trailing end after clearing its 
   await resumePractice(page);
   await expect(page.getByRole("heading", { name: "Rambahan 2", exact: true })).toBeVisible();
 
+  const dialog = page.getByRole("dialog", { name: "Catatan rambahan 2", exact: true });
+  const close = dialog.getByRole("button", { name: "Tutup", exact: true });
+  const release = dialog.getByRole("button", { name: "Release", exact: true });
+  const releaseNote = dialog.getByRole("textbox", { name: "Release" });
+  await page.getByRole("button", { name: "Tambah catatan rambahan" }).click();
+  await release.click();
+  await releaseNote.fill("Periksa pelepasan");
+  await close.click();
+  await expect(finishPractice(page)).toBeDisabled();
+  await page.getByRole("button", { name: "Buka catatan rambahan" }).click();
+  await release.click();
+  await releaseNote.fill("  ");
+  await close.click();
+  await expect(finishPractice(page)).toBeEnabled();
+
   await page.getByTestId("scoring-box").press("Enter");
   await expect(next).toBeDisabled();
   await expect(finishPractice(page)).toBeDisabled();
@@ -198,7 +240,9 @@ test("practice keeps each end count and omits a trailing end after clearing its 
   const result = page.getByRole("region", { name: "Hasil Latihan" });
   await expect(result).toBeVisible();
   await expect(result).not.toContainText(/Lulus|Coba lagi/i);
-  expect((await records(page)).practices).toMatchObject([{ mode: "practice", endCount: 1, userScores: [[6]] }]);
+  const { practices } = await records(page);
+  expect(practices).toMatchObject([{ mode: "practice", endCount: 1, userScores: [[6]] }]);
+  expect(practices[0].endNoteSections).toEqual({});
   expect(await storedDraft(page)).toBeNull();
 });
 

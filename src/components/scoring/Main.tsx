@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/Alert";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NoteEditor } from "@/components/NoteEditor";
+import { getEndNote, getPracticeNote } from "@/lib/notes";
 import { PracticeEnds, PracticeNote, PracticeResult } from "@/components/PracticeDetails";
 import { useScoringNavigationGuard } from "@/components/layout/ScoringNavigation";
 import { completeEnd, entryScore, finishEndCount, firstIncompleteEnd } from "@/lib/target-session";
@@ -72,12 +73,12 @@ function SessionScreen({
       <header className="session-heading">
         <div className="flex items-center justify-between gap-3">
           <div className="grid min-w-0 gap-[5px]">
-            <p>Latihan · {session.distance} m</p>
+            <p className="session-context">Latihan · {session.distance} m</p>
             <h1>Rambahan {session.currentEnd}{!isPractice && ` dari ${session.endCount}`}</h1>
           </div>
           <NoteEditor
             endNumber={session.currentEnd}
-            note={session.endNotes?.[session.currentEnd - 1] ?? ""}
+            note={getEndNote(session, session.currentEnd - 1)}
             disabled={aiming || scoring.pending || Boolean(scoring.dialog)}
             onChange={scoring.updateEndNote}
           >
@@ -273,7 +274,7 @@ export function Main() {
           <>
             <PracticeResult practice={result} heading="h1" />
             <PracticeNote
-              note={result.note}
+              note={getPracticeNote(result)}
               onSave={result.id === undefined ? undefined : scoring.saveResultNote}
             >
               <button

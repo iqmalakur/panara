@@ -1,6 +1,7 @@
 "use client";
 
 import { getPracticeTitle } from "@/lib/practice-title";
+import { getPracticeNote } from "@/lib/notes";
 import { StoredPractice } from "@/components/StoredPractice";
 import { PracticeEnds, PracticeInfo, PracticeNote, PracticeResult } from "@/components/PracticeDetails";
 import { PracticeDate } from "./PracticeDate";
@@ -37,7 +38,7 @@ export const HistoryDetail = ({ id, onBack }: { id: string; onBack: () => void }
           </header>
 
           <PracticeResult practice={practice} heading="h2" />
-          <PracticeNote note={practice.note} onSave={saveNote} />
+          <PracticeNote note={getPracticeNote(practice)} onSave={saveNote} />
           <PracticeInfo practice={practice} />
           <PracticeEnds practice={practice} onSaveNote={saveNote} />
         </main>

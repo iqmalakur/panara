@@ -4,17 +4,40 @@ import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { Practice } from "@/lib/db";
 import { getTotalArrows } from "@/lib/score";
+import {
+  endNoteSections, getEndNote, practiceNoteSections, type NoteSections, type PracticeNoteSections,
+} from "@/lib/notes";
 import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 import { HistoryTargetArrows } from "@/components/history/HistoryTargetArrows";
 import { NoteEditor } from "@/components/NoteEditor";
 import { Result } from "@/components/scoring/Result";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 
+function NoteText({ note, sections, className }: {
+  note: NoteSections;
+  sections: ReadonlyArray<{ key: keyof NoteSections; label: string }>;
+  className: string;
+}) {
+  const filled = sections.filter(({ key }) => note[key]?.trim());
+  if (!filled.length) return null;
+
+  return (
+    <dl className={`grid gap-3 text-sm text-ink ${className}`}>
+      {filled.map(({ key, label }) => (
+        <div key={key}>
+          <dt className="font-semibold text-primary">{label}</dt>
+          <dd className="mt-0.5 wrap-anywhere whitespace-pre-wrap">{note[key]}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function PracticeNote({
   note, onSave, children,
 }: {
-  note?: string;
-  onSave?: (note: string) => Promise<void>;
+  note: PracticeNoteSections;
+  onSave?: (edits: NoteSections) => Promise<void>;
   children?: ReactNode;
 }) {
   return (
@@ -24,16 +47,13 @@ export function PracticeNote({
       aria-label={children ? "Tindakan hasil latihan" : undefined}
     >
       <div className={`flex flex-wrap items-center gap-2${children ? " justify-end" : ""}`}>
-        {onSave && <NoteEditor note={note ?? ""} onSave={onSave} />}
+        {onSave && <NoteEditor note={note} onSave={onSave} />}
         {children}
       </div>
-      {note?.trim() && (
-        <p className="rounded-xl border border-line bg-surface px-4 py-3 wrap-anywhere
-          whitespace-pre-wrap text-sm text-ink"
-        >
-          {note}
-        </p>
-      )}
+      <NoteText
+        note={note} sections={practiceNoteSections}
+        className="rounded-xl border border-line bg-surface px-4 py-3"
+      />
     </div>
   );
 }
@@ -42,7 +62,7 @@ export function PracticeEnds({
   practice, onSaveNote,
 }: {
   practice: Practice;
-  onSaveNote?: (note: string, endIndex: number) => Promise<void>;
+  onSaveNote?: (edits: NoteSections, endIndex: number) => Promise<void>;
 }) {
   const surface = useRef<HTMLElement>(null);
   const arrowModelsEnabled = useArrowModelsEnabled();
@@ -61,56 +81,55 @@ export function PracticeEnds({
           Panah yang tidak diisi dianggap meleset dan bernilai 0.
         </p>
       )}
-      {practice.userScores.map((scores, endIndex) => (
-        <article key={endIndex} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
-          <header className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-semibold text-ink">Rambahan {endIndex + 1}</h3>
-            <div className="flex min-w-0 items-center gap-3 wrap-anywhere">
-              <span className="sr-only">Skor rambahan </span>
-              <span className="text-sm font-bold text-primary tabular-nums">
-                {scores.reduce((sum, score) => sum + score, 0)} / {
-                  maxArrowScore * (practice.arrowCount ?? scores.length)
-                }
-              </span>
-              {onSaveNote && (
-                <NoteEditor
-                  endNumber={endIndex + 1}
-                  note={practice.endNotes?.[endIndex] ?? ""}
-                  onSave={(note) => onSaveNote(note, endIndex)}
-                />
-              )}
-            </div>
-          </header>
-          {practice.endNotes?.[endIndex]?.trim() && (
-            <p className="mt-3 wrap-anywhere whitespace-pre-wrap text-sm text-ink">
-              {practice.endNotes[endIndex]}
-            </p>
-          )}
-          {practice.targetSnapshot && practice.ends && (
-            <div
-              className="mx-auto mt-4 max-w-lg" data-history-end={endIndex}
-              aria-label={`Posisi panah rambahan ${endIndex + 1}`}
-            >
-              <TargetBoard target={practice.targetSnapshot} entries={practice.ends[endIndex]} />
-            </div>
-          )}
-          <ol role="list" className="mt-4 grid grid-cols-4 gap-1.5 min-[420px]:grid-cols-6 sm:gap-2">
-            {scores.map((score, arrowIndex) => (
-              <li
-                key={arrowIndex}
-                className="flex flex-col items-center gap-1 rounded-xl bg-surface-muted px-1 py-2"
-              >
-                <span className="text-center text-xs text-ink-muted">Panah {arrowIndex + 1}</span>
-                <span className="max-w-full wrap-anywhere text-center text-sm
-                  font-bold text-ink tabular-nums sm:text-base"
-                >
-                  {practice.ends?.[endIndex]?.[arrowIndex]?.status === "miss" ? "Miss" : score}
+      {practice.userScores.map((scores, endIndex) => {
+        const note = getEndNote(practice, endIndex);
+        return (
+          <article key={endIndex} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+            <header className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-semibold text-ink">Rambahan {endIndex + 1}</h3>
+              <div className="flex min-w-0 items-center gap-3 wrap-anywhere">
+                <span className="sr-only">Skor rambahan </span>
+                <span className="text-sm font-bold text-primary tabular-nums">
+                  {scores.reduce((sum, score) => sum + score, 0)} / {
+                    maxArrowScore * (practice.arrowCount ?? scores.length)
+                  }
                 </span>
-              </li>
-            ))}
-          </ol>
-        </article>
-      ))}
+                {onSaveNote && (
+                  <NoteEditor
+                    endNumber={endIndex + 1}
+                    note={note}
+                    onSave={(edits) => onSaveNote(edits, endIndex)}
+                  />
+                )}
+              </div>
+            </header>
+            <NoteText note={note} sections={endNoteSections} className="mt-3" />
+            {practice.targetSnapshot && practice.ends && (
+              <div
+                className="mx-auto mt-4 max-w-lg" data-history-end={endIndex}
+                aria-label={`Posisi panah rambahan ${endIndex + 1}`}
+              >
+                <TargetBoard target={practice.targetSnapshot} entries={practice.ends[endIndex]} />
+              </div>
+            )}
+            <ol role="list" className="mt-4 grid grid-cols-4 gap-1.5 min-[420px]:grid-cols-6 sm:gap-2">
+              {scores.map((score, arrowIndex) => (
+                <li
+                  key={arrowIndex}
+                  className="flex flex-col items-center gap-1 rounded-xl bg-surface-muted px-1 py-2"
+                >
+                  <span className="text-center text-xs text-ink-muted">Panah {arrowIndex + 1}</span>
+                  <span className="max-w-full wrap-anywhere text-center text-sm
+                    font-bold text-ink tabular-nums sm:text-base"
+                  >
+                    {practice.ends?.[endIndex]?.[arrowIndex]?.status === "miss" ? "Miss" : score}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </article>
+        );
+      })}
       {arrowModelsEnabled && practice.targetSnapshot && practice.ends && (
         <HistoryTargetArrows surface={surface} target={practice.targetSnapshot} ends={practice.ends} />
       )}

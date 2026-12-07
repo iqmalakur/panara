@@ -7,6 +7,7 @@ import { createTarget, isRecord, isValidTarget } from "./target-settings";
 import { getSessionSetup, isValidDistance, isValidSession } from "./practice-validation";
 import { getSessionId } from "./practice-session";
 import { DEFAULT_MINIMUM_PASSED_SCORE, isValidMinimumPassedScore } from "./scoring-settings";
+import { getEndNote, hasNoteText, isValidEndNoteMap } from "./notes";
 
 export function validCounts(value: unknown): value is SessionSetup {
   return isRecord(value) && Number.isInteger(value.endCount)
@@ -109,7 +110,8 @@ export function isValidTargetSession(value: unknown): value is TargetSession {
     || Number(value.currentEnd) > value.ends.length
     || !isValidTarget(value.targetSnapshot)) return false;
 
-  if (!validEndNotes(value.endNotes, value.ends.length)) return false;
+  if (!validEndNotes(value.endNotes, value.ends.length)
+    || !isValidEndNoteMap(value.endNoteSections, value.ends.length)) return false;
 
   if (value.mode === "practice") {
     if (value.arrowCount !== undefined || value.minimumPassedScore !== undefined) return false;
@@ -176,7 +178,7 @@ export function finishEndCount(session: TargetSession) {
   const { mode, ends, endCount } = session;
   const lastEnd = ends[endCount - 1];
   return mode === "practice" && endCount > 1
-    && !session.endNotes?.[endCount - 1]?.trim()
+    && !hasNoteText(getEndNote(session, endCount - 1))
     && lastEnd.every((entry) => entry.status === "empty")
     ? endCount - 1
     : endCount;

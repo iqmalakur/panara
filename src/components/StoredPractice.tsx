@@ -2,13 +2,17 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { db, type Practice } from "@/lib/db";
+import type { NoteSections } from "@/lib/notes";
 import { LoadingScreen } from "./LoadingScreen";
 import { StatusCard } from "./StatusCard";
 
 interface StoredPracticeProps {
   id: string;
   back: ReactNode;
-  children: (practice: Practice, saveNote: (note: string, endIndex?: number) => Promise<void>) => ReactNode;
+  children: (
+    practice: Practice,
+    saveNote: (edits: NoteSections, endIndex?: number) => Promise<void>,
+  ) => ReactNode;
 }
 
 export function StoredPractice({ id, back, children }: StoredPracticeProps) {
@@ -73,11 +77,9 @@ export function StoredPractice({ id, back, children }: StoredPracticeProps) {
     );
   }
 
-  const saveNote = async (note: string, endIndex?: number) => {
-    const updated = await db.updatePracticeNote(practiceId, note, endIndex);
-    setPractice((current) => current?.id === practiceId
-      ? { ...current, note: updated.note, endNotes: updated.endNotes }
-      : current);
+  const saveNote = async (edits: NoteSections, endIndex?: number) => {
+    const updated = await db.updatePracticeNote(practiceId, edits, endIndex);
+    setPractice((current) => current?.id === practiceId ? updated : current);
   };
 
   return children(practice, saveNote);

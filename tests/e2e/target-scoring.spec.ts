@@ -159,10 +159,16 @@ test("notes stay with their end through draft restore, results, and history", as
   const addNote = page.getByRole("button", { name: "Tambah catatan rambahan" });
   const openNote = page.getByRole("button", { name: "Buka catatan rambahan" });
   const modal = page.getByRole("dialog", { name: /Catatan rambahan \d+/ });
-  const note = modal.getByRole("textbox", { name: "Catatan rambahan (opsional)" });
+  const release = modal.getByRole("button", { name: "Release", exact: true });
+  const aim = modal.getByRole("button", { name: "Aim", exact: true });
+  const additional = modal.getByRole("button", { name: "Catatan tambahan", exact: true });
+  const releaseNote = modal.getByRole("textbox", { name: "Release" });
+  const aimNote = modal.getByRole("textbox", { name: "Aim" });
+  const additionalNote = modal.getByRole("textbox", { name: "Catatan tambahan" });
   const close = modal.getByRole("button", { name: "Tutup" });
   const firstNote = "Bahu rileks\nTarikan stabil";
   const secondNote = "Angin dari kiri";
+  const aimText = "Bidikan lebih mantap";
   const next = page.getByRole("button", { name: "Lanjut", exact: true });
 
   await expect(addNote).toBeInViewport();
@@ -170,12 +176,20 @@ test("notes stay with their end through draft restore, results, and history", as
   await expect(modal).toBeHidden();
   await addNote.press("Enter");
   await expect(modal).toBeVisible();
-  await expect(note).toBeFocused();
-  await note.fill("Bahu rileks");
-  await note.press("Enter");
-  await note.pressSequentially("Tarikan stabil");
-  await expect(note).toHaveValue(firstNote);
-  await note.press("Escape");
+  await expect(modal.getByRole("textbox")).toHaveCount(0);
+  await release.press("Enter");
+  await expect(releaseNote).toBeFocused();
+  await releaseNote.fill("Bahu rileks");
+  await releaseNote.press("Enter");
+  await releaseNote.pressSequentially("Tarikan stabil");
+  await expect(releaseNote).toHaveValue(firstNote);
+  await expect(release).toHaveAccessibleDescription("Terisi");
+  await aim.click();
+  await expect(modal.getByRole("textbox")).toHaveCount(1);
+  await aimNote.fill(aimText);
+  await release.click();
+  await expect(releaseNote).toHaveValue(firstNote);
+  await releaseNote.press("Escape");
   await expect(modal).toBeHidden();
   await expect(openNote).toBeFocused();
   await expect(openNote.getByTestId("end-note-plus")).toHaveCount(0);
@@ -183,8 +197,9 @@ test("notes stay with their end through draft restore, results, and history", as
   await placeArrow(page);
   await next.click();
   await addNote.click();
-  await expect(note).toHaveValue("");
-  await note.fill(secondNote);
+  await additional.click();
+  await expect(additionalNote).toHaveValue("");
+  await additionalNote.fill(secondNote);
   await page.goBack();
   await expect(modal).toBeHidden();
   await expect(page.getByRole("heading", { name: "Rambahan 2 dari 2", exact: true })).toBeVisible();
@@ -194,49 +209,63 @@ test("notes stay with their end through draft restore, results, and history", as
   await page.reload();
   await resume(page);
   await openNote.click();
-  await expect(note).toHaveValue(firstNote);
+  await release.click();
+  await expect(releaseNote).toHaveValue(firstNote);
+  await aim.click();
+  await expect(aimNote).toHaveValue(aimText);
   await page.mouse.click(8, 8);
   await expect(modal).toBeHidden();
   await expect(openNote).toBeFocused();
   await next.click();
   await openNote.click();
-  await expect(note).toHaveValue(secondNote);
-  await note.clear();
+  await additional.click();
+  await expect(additionalNote).toHaveValue(secondNote);
+  await additionalNote.clear();
   await close.click();
   await expect(addNote.getByTestId("end-note-plus")).toBeVisible();
   await addNote.click();
-  await note.fill(secondNote);
+  await additional.click();
+  await additionalNote.fill(secondNote);
   await close.click();
   await finish(page);
 
   const ends = page.getByRole("region", { name: "Rincian Rambahan" }).getByRole("article");
   await expect(ends.nth(0)).toContainText(firstNote);
+  await expect(ends.nth(0).getByRole("term")).toHaveText(["Aim", "Release"]);
   await expect(ends.nth(1)).toContainText(secondNote);
 
   const firstEndNote = ends.nth(0).getByRole("button", { name: "Edit catatan rambahan 1" });
   const saveEndNote = modal.getByRole("button", { name: "Simpan", exact: true });
   await firstEndNote.click();
-  await expect(note).toHaveValue(firstNote);
-  await note.fill("Tarikan lebih stabil");
+  await release.click();
+  await expect(releaseNote).toHaveValue(firstNote);
+  await releaseNote.fill("Tarikan lebih stabil");
   await page.goBack();
   await expect(modal).toBeVisible();
-  await expect(note).toHaveValue("Tarikan lebih stabil");
+  await expect(releaseNote).toHaveValue("Tarikan lebih stabil");
   await saveEndNote.click();
   await expect(modal).toBeHidden();
-  await expect(ends.nth(0).getByRole("paragraph")).toHaveText("Tarikan lebih stabil");
+  await expect(ends.nth(0).getByRole("definition")).toHaveText([aimText, "Tarikan lebih stabil"]);
   await expect(ends.nth(1)).toContainText(secondNote);
 
   await page.goto("/history?id=1");
   await expect(ends.nth(0)).toContainText("Tarikan lebih stabil");
   await expect(ends.nth(1)).toContainText(secondNote);
-  expect((await records(page)).practices[0].endNotes).toEqual(["Tarikan lebih stabil", secondNote]);
+  expect((await records(page)).practices[0].endNoteSections).toEqual({
+    0: { release: "Tarikan lebih stabil", aim: aimText },
+    1: { additional: secondNote },
+  });
 
   await firstEndNote.click();
-  await expect(note).toHaveValue("Tarikan lebih stabil");
-  await note.fill("Perbaiki posisi kaki");
+  await release.click();
+  await expect(releaseNote).toHaveValue("Tarikan lebih stabil");
+  await releaseNote.clear();
+  await modal.getByRole("button", { name: "Stance", exact: true }).click();
+  await modal.getByRole("textbox", { name: "Stance" }).fill("Perbaiki posisi kaki");
   await saveEndNote.click();
   await expect(modal).toBeHidden();
   await page.reload();
+  await expect(ends.nth(0).getByRole("term")).toHaveText(["Stance", "Aim"]);
   await expect(ends.nth(0)).toContainText("Perbaiki posisi kaki");
   await expect(ends.nth(1)).toContainText(secondNote);
 });
@@ -244,50 +273,98 @@ test("notes stay with their end through draft restore, results, and history", as
 test("practice notes can be added and edited from results and history", async ({ page }) => {
   await installFaults(page);
   await page.setViewportSize({ width: 320, height: 568 });
-  await seedDraft(page);
+  const legacyEndText = "Catatan rambahan dari draf lama";
+  await seedDraft(page, { ...draft, endNotes: [legacyEndText] });
   await resume(page);
+
+  const activeNote = page.getByRole("dialog", { name: "Catatan rambahan 1", exact: true });
+  await page.getByRole("button", { name: "Buka catatan rambahan" }).click();
+  await activeNote.getByRole("button", { name: "Catatan tambahan", exact: true }).click();
+  await expect(activeNote.getByRole("textbox", { name: "Catatan tambahan" })).toHaveValue(legacyEndText);
+  await activeNote.getByRole("button", { name: "Tutup", exact: true }).click();
   await finish(page);
 
   const dialog = page.getByRole("dialog", { name: "Catatan latihan", exact: true });
-  const note = dialog.getByRole("textbox");
+  const self = dialog.getByRole("button", { name: "Catatan sendiri", exact: true });
+  const coach = dialog.getByRole("button", { name: "Catatan pelatih", exact: true });
+  const selfNote = dialog.getByRole("textbox", { name: "Catatan sendiri" });
+  const coachNote = dialog.getByRole("textbox", { name: "Catatan pelatih" });
   const save = dialog.getByRole("button", { name: "Simpan", exact: true });
   const actions = page.getByRole("group", { name: "Tindakan hasil latihan" });
+  const initialText = "Latihan fokus pada konsistensi";
+  const coachText = "Jaga ritme setiap rambahan";
   await expect(actions.getByRole("button", { name: "Ulangi lagi", exact: true })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: legacyEndText })).toBeVisible();
   const before = await records(page);
 
   await actions.getByRole("button", { name: "Tambah catatan latihan" }).click();
-  await note.fill("Latihan fokus pada konsistensi");
+  await self.click();
+  await selfNote.fill(initialText);
+  await coach.click();
+  await coachNote.fill(coachText);
   await fault(page, "practices:put");
   await save.click();
   await expect(dialog.getByRole("alert")).toContainText("Catatan gagal disimpan");
-  await expect(note).toHaveValue("Latihan fokus pada konsistensi");
+  await expect(coachNote).toHaveValue(coachText);
+  await self.click();
+  await expect(selfNote).toHaveValue(initialText);
   expect(await records(page)).toEqual(before);
 
   await fault(page);
   await save.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("paragraph").filter({ hasText: "Latihan fokus pada konsistensi" })).toBeVisible();
+  await expect(actions.getByRole("term")).toHaveText(["Catatan sendiri", "Catatan pelatih"]);
+  await expect(actions.getByRole("definition")).toHaveText([initialText, coachText]);
   const editFromResult = actions.getByRole("button", { name: "Edit catatan latihan" });
   await expect(editFromResult).toHaveText("Edit catatan");
   await editFromResult.click();
-  await expect(note).toHaveValue("Latihan fokus pada konsistensi");
-  await note.fill("Perhatikan konsistensi tarikan");
+  await self.click();
+  await expect(selfNote).toHaveValue(initialText);
+  await selfNote.fill("Perhatikan konsistensi tarikan");
   await save.click();
   await expect(dialog).toBeHidden();
-  await expect(actions.getByRole("paragraph")).toHaveText("Perhatikan konsistensi tarikan");
+  await expect(actions.getByRole("definition")).toHaveText(["Perhatikan konsistensi tarikan", coachText]);
 
   await page.goto("/history?id=1");
-  await page.getByRole("button", { name: "Edit catatan latihan" }).click();
-  await expect(note).toHaveValue("Perhatikan konsistensi tarikan");
-  await note.fill("Tinjau konsistensi di sesi berikutnya");
+  const editFromHistory = page.getByRole("button", { name: "Edit catatan latihan" });
+  await editFromHistory.click();
+  await coach.click();
+  await coachNote.clear();
+  await dialog.getByRole("button", { name: "Batal", exact: true }).click();
+  await expect(page.getByRole("definition").filter({ hasText: coachText })).toBeVisible();
+
+  await editFromHistory.click();
+  await self.click();
+  await expect(selfNote).toHaveValue("Perhatikan konsistensi tarikan");
+  const finalSelf = "Tinjau konsistensi di sesi berikutnya";
+  const finalCoach = "Pertahankan ritme hingga akhir";
+  await selfNote.fill(finalSelf);
+
+  const otherTab = await page.context().newPage();
+  try {
+    await otherTab.goto("/history?id=1");
+    await otherTab.getByRole("button", { name: "Edit catatan latihan" }).click();
+    const otherDialog = otherTab.getByRole("dialog", { name: "Catatan latihan", exact: true });
+    await otherDialog.getByRole("button", { name: "Catatan pelatih", exact: true }).click();
+    await otherDialog.getByRole("textbox", { name: "Catatan pelatih" }).fill(finalCoach);
+    await otherDialog.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(otherDialog).toBeHidden();
+  } finally {
+    await otherTab.close();
+  }
+
   await save.click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByRole("definition").filter({ hasText: finalCoach })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("paragraph").filter({ hasText: "Tinjau konsistensi di sesi berikutnya" })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: finalSelf })).toBeVisible();
   expect(await records(page)).toEqual({
     ...before,
-    practices: [{ ...before.practices[0], note: "Tinjau konsistensi di sesi berikutnya" }],
+    practices: [{
+      ...before.practices[0],
+      practiceNoteSections: { self: finalSelf, coach: finalCoach },
+    }],
   });
 });
 

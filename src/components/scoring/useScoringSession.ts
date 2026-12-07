@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AlertProps } from "@/components/Alert";
 import type { ArrowEntry, SessionMode, SetupDraft, TargetSession } from "@/types/target-session";
+import { getEndNote, type EndNoteSections, type NoteSections } from "@/lib/notes";
 import { db, type Practice } from "@/lib/db";
 import { createTarget, prepareTargetSettings, readTargetSettings } from "@/lib/target-settings";
 import {
@@ -94,9 +95,15 @@ function prepareFinish(
     return;
   }
 
-  return endCount === session.endCount ? session : {
+  if (endCount === session.endCount) return session;
+
+  const endNoteSections = session.endNoteSections && { ...session.endNoteSections };
+  if (endNoteSections) delete endNoteSections[endCount];
+
+  return {
     ...session, endCount, ends: session.ends.slice(0, endCount),
     endNotes: session.endNotes?.slice(0, endCount),
+    endNoteSections,
     currentEnd: Math.min(session.currentEnd, endCount),
   };
 }
@@ -213,13 +220,16 @@ export function useScoringSession() {
     commit({ ...current, ends: current.ends.map((end, index) =>
       index === current.currentEnd - 1 ? entries : end) });
   };
-  const updateEndNote = (note: string) => {
+  const updateEndNote = (edits: EndNoteSections) => {
     const current = latest.current;
     if (!current) return;
-    const endNotes = current.ends.map((_, index) =>
-      index === current.currentEnd - 1 ? note : (current.endNotes?.[index] ?? "")
-    );
-    commit({ ...current, endNotes });
+
+    const endIndex = current.currentEnd - 1;
+    const endNoteSections = {
+      ...current.endNoteSections,
+      [endIndex]: { ...getEndNote(current, endIndex), ...edits },
+    };
+    commit({ ...current, endNoteSections });
   };
   const getFinishSession = () => latest.current && !completed.current
     ? prepareFinish(latest.current, commit, setDialog)
@@ -230,7 +240,8 @@ export function useScoringSession() {
     if (!current) return;
     const practice = await db.addPractice({
       ...scoreProjection(current), schemaVersion: 2, targetSnapshot: current.targetSnapshot,
-      ends: current.ends, endNotes: current.endNotes, title: current.title, distance: current.distance,
+      ends: current.ends, endNotes: current.endNotes, endNoteSections: current.endNoteSections,
+      title: current.title, distance: current.distance,
       sessionId: current.sessionId, createdAt: new Date(),
     });
     completed.current = true;
@@ -238,13 +249,11 @@ export function useScoringSession() {
     setMessage("");
     setResult(practice);
   };
-  const saveResultNote = async (note: string, endIndex?: number) => {
+  const saveResultNote = async (edits: NoteSections, endIndex?: number) => {
     if (result?.id === undefined) throw new Error("Practice no longer exists");
     const id = result.id;
-    const updated = await db.updatePracticeNote(id, note, endIndex);
-    setResult((current) => current?.id === id
-      ? { ...current, note: updated.note, endNotes: updated.endNotes }
-      : current);
+    const updated = await db.updatePracticeNote(id, edits, endIndex);
+    setResult((current) => current?.id === id ? updated : current);
   };
   return {
     ...dialogs, setDialog, initial, setup, target, session, result, message, cleanupFailed,

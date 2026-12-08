@@ -2,6 +2,11 @@ import Dexie, { Table } from "dexie";
 import type { TargetConfig } from "../types/target";
 import type { ArrowEntry, SessionModeFields } from "../types/target-session";
 import { completeEnd, isValidTargetSession, scoreProjection, validEndNotes } from "./target-session";
+import { calculateScore } from "./score";
+import {
+  getSessionPassThreshold, isValidPassThreshold, samePassThreshold,
+  type PassThreshold, type ThresholdCorrection,
+} from "./scoring-settings";
 import {
   applyNoteEdits, endNoteSections, getEndNote, getPracticeNote, isValidEndNoteMap,
   isValidNoteSections, practiceNoteSections,
@@ -59,9 +64,18 @@ export interface CompletedSession {
   practiceId: number;
 }
 
+export type PracticeHistory = Practice & { thresholdCorrections: ThresholdCorrection[] };
+
+export class ThresholdCorrectionConflict extends Error {}
+
+function compareRevisions(first: ThresholdCorrection, second: ThresholdCorrection) {
+  return first.revision - second.revision;
+}
+
 export class ArcherScoreDB extends Dexie {
   practices!: Table<Practice, number>;
   completedSessions!: Table<CompletedSession, string>;
+  thresholdCorrections!: Table<ThresholdCorrection, [number, number]>;
 
   constructor(name = "ArcherScoreDB") {
     super(name);
@@ -69,6 +83,7 @@ export class ArcherScoreDB extends Dexie {
       practices: "++id, createdAt, distance, title",
     });
     this.version(2).stores({ completedSessions: "sessionId" });
+    this.version(3).stores({ thresholdCorrections: "[practiceId+revision], practiceId" });
   }
 
   async addPractice(practice: Practice): Promise<Practice> {
@@ -93,20 +108,42 @@ export class ArcherScoreDB extends Dexie {
     return this.completedSessions.get(sessionId);
   }
 
-  async getPractices(): Promise<Practice[]> {
-    const practices = await this.practices.orderBy("createdAt").reverse().toArray();
-    return practices.map(validatePractice);
+  async getPractices(): Promise<PracticeHistory[]> {
+    return this.transaction("r", this.practices, this.thresholdCorrections, async () => {
+      const [practices, corrections] = await Promise.all([
+        this.practices.orderBy("createdAt").reverse().toArray(),
+        this.thresholdCorrections.orderBy(":id").toArray(),
+      ]);
+      const correctionsByPractice = new Map<number, ThresholdCorrection[]>();
+
+      for (const correction of corrections) {
+        const group = correctionsByPractice.get(correction.practiceId) ?? [];
+        group.push(correction);
+        correctionsByPractice.set(correction.practiceId, group);
+      }
+
+      return practices.map((practice) => ({
+        ...validatePractice(practice),
+        thresholdCorrections: correctionsByPractice.get(practice.id!) ?? [],
+      }));
+    });
   }
 
-  async getPractice(id: number): Promise<Practice | undefined> {
-    const practice = await this.practices.get(id);
-    return practice ? validatePractice(practice) : undefined;
+  async getPractice(id: number): Promise<PracticeHistory | undefined> {
+    return this.transaction("r", this.practices, this.thresholdCorrections, async () => {
+      const practice = await this.practices.get(id);
+      if (!practice) return undefined;
+
+      const thresholdCorrections = await this.thresholdCorrections.where({ practiceId: id }).toArray();
+      return { ...validatePractice(practice), thresholdCorrections: thresholdCorrections.sort(compareRevisions) };
+    });
   }
 
   async updatePracticeNote(id: number, edits: NoteSections, endIndex?: number): Promise<Practice> {
     return this.transaction("rw", this.practices, async () => {
-      const practice = await this.getPractice(id);
-      if (!practice) throw new Error("Practice no longer exists");
+      const storedPractice = await this.practices.get(id);
+      if (!storedPractice) throw new Error("Practice no longer exists");
+      const practice = validatePractice(storedPractice);
       if (endIndex !== undefined
         && (!Number.isInteger(endIndex) || endIndex < 0 || endIndex >= practice.userScores.length)) {
         throw new Error("Invalid practice end");
@@ -129,9 +166,39 @@ export class ArcherScoreDB extends Dexie {
     });
   }
 
+  async addThresholdCorrection(id: number, threshold: PassThreshold, reason: string, expectedRevision: number) {
+    return this.transaction("rw", this.practices, this.thresholdCorrections, async () => {
+      const practice = await this.getPractice(id);
+      if (!practice || practice.mode === "practice") throw new Error("Scoring session no longer exists");
+
+      const latest = practice.thresholdCorrections.at(-1);
+      const revision = latest?.revision ?? 0;
+      if (revision !== expectedRevision) throw new ThresholdCorrectionConflict("Pass threshold already changed");
+
+      const { maxScore } = calculateScore(practice);
+      const previous = latest?.next ?? getSessionPassThreshold(practice);
+      const trimmedReason = reason.trim();
+      if (!trimmedReason || !isValidPassThreshold(threshold, maxScore) || samePassThreshold(previous, threshold)) {
+        throw new Error("Invalid pass threshold correction");
+      }
+
+      await this.thresholdCorrections.add({
+        practiceId: id,
+        revision: revision + 1,
+        previous,
+        next: threshold,
+        reason: trimmedReason,
+        createdAt: new Date(),
+      });
+    });
+  }
+
   async removePractice(id: number): Promise<number> {
-    await this.practices.delete(id);
-    return id;
+    return this.transaction("rw", this.practices, this.thresholdCorrections, async () => {
+      await this.practices.delete(id);
+      await this.thresholdCorrections.where({ practiceId: id }).delete();
+      return id;
+    });
   }
 }
 

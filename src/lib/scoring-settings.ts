@@ -3,12 +3,25 @@ import { isRecord } from "./target-settings";
 export const SCORING_PASS_THRESHOLD_KEY = "scoringPassThreshold";
 export type PassThreshold = { type: "percentage" | "points"; value: number };
 
+export interface ThresholdCorrection {
+  practiceId: number;
+  revision: number;
+  previous: PassThreshold;
+  next: PassThreshold;
+  reason: string;
+  createdAt: Date;
+}
+
 export const DEFAULT_PASS_THRESHOLD: PassThreshold = { type: "percentage", value: 50 };
 
-export function isValidPassThreshold(value: unknown): value is PassThreshold {
+export function isValidPassThreshold(value: unknown, maxPoints = Number.MAX_SAFE_INTEGER): value is PassThreshold {
   return isRecord(value) && typeof value.value === "number"
     && Number.isSafeInteger(value.value) && value.value >= 0
-    && (value.type === "points" || (value.type === "percentage" && value.value <= 100));
+    && ((value.type === "points" && value.value <= maxPoints) || (value.type === "percentage" && value.value <= 100));
+}
+
+export function samePassThreshold(first: PassThreshold, second: PassThreshold) {
+  return first.type === second.type && first.value === second.value;
 }
 
 export function getSessionPassThreshold(session: {

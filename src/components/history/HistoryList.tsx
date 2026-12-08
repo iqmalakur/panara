@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { db, type Practice } from "@/lib/db";
+import { liveQuery } from "dexie";
+import { db, type Practice, type PracticeHistory } from "@/lib/db";
 import { calculateScore, getTotalArrows } from "@/lib/score";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { Alert } from "@/components/Alert";
@@ -17,13 +18,13 @@ function HistoryRow({
   onOpen,
   onDelete,
 }: {
-  practice: Practice;
+  practice: PracticeHistory;
   href: string;
   onOpen: () => void;
   onDelete: () => void;
 }) {
   const title = getPracticeTitle(practice);
-  const { totalScore, maxScore, isPassed } = calculateScore(practice);
+  const { totalScore, maxScore, isPassed } = calculateScore(practice, practice.thresholdCorrections.at(-1)?.next);
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-stretch">
@@ -104,7 +105,7 @@ function HistoryListContent({
   openDetail,
   selectForDeletion,
 }: {
-  practices: Practice[];
+  practices: PracticeHistory[];
   loading: boolean;
   loadError: boolean;
   retryLoad: () => void;
@@ -223,7 +224,7 @@ function useHistoryNavigation(loading: boolean) {
 }
 
 export function HistoryList() {
-  const [practices, setPractices] = useState<Practice[]>([]);
+  const [practices, setPractices] = useState<PracticeHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -236,25 +237,21 @@ export function HistoryList() {
   const { id, detailHref, openDetail, backToList } = useHistoryNavigation(loading);
 
   useEffect(() => {
-    let cancelled = false;
-
-    const loadPractices = async () => {
-      try {
-        const data = await db.getPractices();
-        if (!cancelled) setPractices(data);
-      } catch (error) {
+    const subscription = liveQuery(() => db.getPractices()).subscribe({
+      next(data) {
+        setPractices(data);
+        setLoading(false);
+        retrying.current = false;
+      },
+      error(error) {
         console.error("Gagal memuat data riwayat latihan:", error);
-        if (!cancelled) setLoadError(true);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-          retrying.current = false;
-        }
-      }
-    };
+        setLoadError(true);
+        setLoading(false);
+        retrying.current = false;
+      },
+    });
 
-    loadPractices();
-    return () => { cancelled = true; };
+    return () => subscription.unsubscribe();
   }, [loadAttempt]);
 
   if (id !== null) {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { db, type Practice } from "@/lib/db";
+import { liveQuery } from "dexie";
+import { db, type PracticeHistory } from "@/lib/db";
 import type { NoteSections } from "@/lib/notes";
 import { LoadingScreen } from "./LoadingScreen";
 import { StatusCard } from "./StatusCard";
@@ -10,7 +11,7 @@ interface StoredPracticeProps {
   id: string;
   back: ReactNode;
   children: (
-    practice: Practice,
+    practice: PracticeHistory,
     saveNote: (edits: NoteSections, endIndex?: number) => Promise<void>,
   ) => ReactNode;
 }
@@ -18,30 +19,25 @@ interface StoredPracticeProps {
 export function StoredPractice({ id, back, children }: StoredPracticeProps) {
   const practiceId = Number(id);
   const isValidId = /^\d+$/.test(id) && Number.isSafeInteger(practiceId) && practiceId > 0;
-  const [practice, setPractice] = useState<Practice | null>(null);
+  const [practice, setPractice] = useState<PracticeHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     if (!isValidId) return;
-    let cancelled = false;
-
-    const loadPractice = async () => {
-      try {
-        const data = await db.getPractice(practiceId);
-        if (!cancelled) setPractice(data ?? null);
-      } catch (error) {
+    const subscription = liveQuery(() => db.getPractice(practiceId)).subscribe({
+      next(data) {
+        setPractice(data ?? null);
+        setLoading(false);
+      },
+      error(error) {
         console.error("Gagal memuat detail riwayat latihan:", error);
-        if (!cancelled) setError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
+        setError(true);
+        setLoading(false);
+      },
+    });
 
-    loadPractice();
-    return () => {
-      cancelled = true;
-    };
+    return () => subscription.unsubscribe();
   }, [isValidId, practiceId]);
 
   const failure = !isValidId
@@ -78,8 +74,7 @@ export function StoredPractice({ id, back, children }: StoredPracticeProps) {
   }
 
   const saveNote = async (edits: NoteSections, endIndex?: number) => {
-    const updated = await db.updatePracticeNote(practiceId, edits, endIndex);
-    setPractice((current) => current?.id === practiceId ? updated : current);
+    await db.updatePracticeNote(practiceId, edits, endIndex);
   };
 
   return children(practice, saveNote);

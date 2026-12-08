@@ -1,12 +1,14 @@
 import { calculateScore, type PracticeScores } from "@/lib/score";
-import { formatPassThreshold, getSessionPassThreshold } from "@/lib/scoring-settings";
+import { formatPassThreshold, getSessionPassThreshold, type PassThreshold } from "@/lib/scoring-settings";
 
 export interface ResultProps {
   practice: PracticeScores;
+  passThreshold?: PassThreshold;
+  thresholdCorrected?: boolean;
 }
 
-export function Result({ practice }: ResultProps) {
-  const { maxScore, totalScore, percentage, isPassed } = calculateScore(practice);
+export function Result({ practice, passThreshold = getSessionPassThreshold(practice), thresholdCorrected }: ResultProps) {
+  const { maxScore, totalScore, percentage, isPassed } = calculateScore(practice, passThreshold);
   const progress = Math.min(100, Math.max(0, percentage));
   const scoreSize = String(totalScore).length > 6
     ? "text-xl sm:text-3xl"
@@ -50,8 +52,9 @@ export function Result({ practice }: ResultProps) {
           <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
         {isPassed !== null && (
-          <p className="mt-2 text-xs text-ink-muted">
-            Batas lulus {formatPassThreshold(getSessionPassThreshold(practice))}
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-ink-muted">
+            <span>Batas lulus {formatPassThreshold(passThreshold)}</span>
+            {thresholdCorrected && <span><span aria-hidden="true">· </span>Dikoreksi</span>}
           </p>
         )}
       </div>

@@ -1,9 +1,9 @@
 "use client";
 
 import { getPracticeTitle } from "@/lib/practice-title";
-import { getPracticeNote } from "@/lib/notes";
 import { StoredPractice } from "@/components/StoredPractice";
-import { PracticeEnds, PracticeInfo, PracticeNote, PracticeResult } from "@/components/PracticeDetails";
+import { PracticeEnds, PracticeInfo, PracticeResult } from "@/components/PracticeDetails";
+import { HistorySessionTabs } from "./HistorySessionTabs";
 import { PracticeDate } from "./PracticeDate";
 
 function HistoryBackButton({ onBack }: { onBack: () => void }) {
@@ -37,9 +37,13 @@ export const HistoryDetail = ({ id, onBack }: { id: string; onBack: () => void }
             </p>
           </header>
 
-          <PracticeResult practice={practice} heading="h2" />
-          <PracticeNote note={getPracticeNote(practice)} onSave={saveNote} />
+          <PracticeResult
+            practice={practice} heading="h2"
+            passThreshold={practice.thresholdCorrections.at(-1)?.next}
+            thresholdCorrected={practice.thresholdCorrections.length > 0}
+          />
           <PracticeInfo practice={practice} />
+          <HistorySessionTabs practice={practice} onSaveNote={saveNote} />
           <PracticeEnds practice={practice} onSaveNote={saveNote} />
         </main>
       )}

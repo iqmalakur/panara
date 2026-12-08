@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { Practice } from "@/lib/db";
 import { getTotalArrows } from "@/lib/score";
+import type { PassThreshold } from "@/lib/scoring-settings";
 import {
   endNoteSections, getEndNote, practiceNoteSections, type NoteSections, type PracticeNoteSections,
 } from "@/lib/notes";
@@ -173,9 +174,13 @@ export function PracticeInfo({ practice }: { practice: Practice }) {
 export function PracticeResult({
   practice,
   heading: Heading,
+  passThreshold,
+  thresholdCorrected,
 }: {
   practice: Practice;
   heading: "h1" | "h2";
+  passThreshold?: PassThreshold;
+  thresholdCorrected?: boolean;
 }) {
   return (
     <section
@@ -196,7 +201,7 @@ export function PracticeResult({
           </Link>
         )}
       </div>
-      <Result practice={practice} />
+      <Result practice={practice} passThreshold={passThreshold} thresholdCorrected={thresholdCorrected} />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import type { Practice } from "./db";
 import type { SessionModeFields } from "../types/target-session";
-import { getSessionPassThreshold } from "./scoring-settings";
+import { getSessionPassThreshold, type PassThreshold } from "./scoring-settings";
 
 export interface ScoreSummary {
   maxScore: number;
@@ -19,7 +19,7 @@ export function getTotalArrows(practice: PracticeScores) {
 
 export function calculateScore(
   practice: PracticeScores,
-  minimumPassedScore?: number,
+  passThreshold?: PassThreshold | number,
 ): ScoreSummary {
   const { targetScores, userScores, mode } = practice;
   const maxScore =
@@ -33,9 +33,9 @@ export function calculateScore(
 
   const ratio = maxScore > 0 ? totalScore / maxScore : 0;
   const percentage = ratio * 100;
-  const threshold = minimumPassedScore === undefined
-    ? getSessionPassThreshold(practice)
-    : { type: "percentage", value: minimumPassedScore };
+  const threshold = typeof passThreshold === "number"
+    ? { type: "percentage", value: passThreshold }
+    : passThreshold ?? getSessionPassThreshold(practice);
   const meetsThreshold = threshold.type === "points"
     ? totalScore >= threshold.value
     : ratio >= threshold.value / 100;

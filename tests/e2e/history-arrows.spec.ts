@@ -67,18 +67,20 @@ test("history shares one idle renderer across twenty ends and releases it on nav
   });
   await saveHistory(page, 20);
   const saved = await records(page);
-  const resultSections = page.getByRole("region", { name: /^(Hasil Latihan|Rincian Rambahan)$/ });
+  const resultScore = page.getByRole("region", { name: "Hasil Latihan" });
   const resultEnds = page.getByRole("region", { name: "Rincian Rambahan" });
   await expect(resultEnds).toHaveAttribute("data-arrow-renderer", "ready");
   await expect(resultEnds.locator("canvas")).toHaveCount(1);
   await expect(resultEnds.locator("article")).toHaveCount(20);
-  const result = await resultSections.allInnerTexts();
+  const scoreText = await resultScore.innerText();
+  const endsText = await resultEnds.innerText();
 
   await page.goto("/history?id=1");
 
   const section = page.locator('[aria-labelledby="ends-heading"]');
   await expect(section).toHaveAttribute("data-arrow-renderer", "ready");
-  expect(await resultSections.allInnerTexts()).toEqual(result);
+  await expect(resultScore).toContainText(scoreText, { useInnerText: true });
+  await expect(resultEnds).toHaveText(endsText, { useInnerText: true });
   await expect(section.locator("canvas")).toHaveCount(1);
   await expect(section.locator("[data-history-end]")).toHaveCount(20);
   const first = section.locator('[data-history-end="0"]');

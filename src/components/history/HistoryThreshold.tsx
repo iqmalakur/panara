@@ -1,11 +1,17 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { db, ThresholdCorrectionConflict, type PracticeHistory } from "@/lib/db";
-import { calculateScore } from "@/lib/score";
+import { db, HistoryResultConflict, type PracticeHistory } from "@/lib/db";
+import {
+  getActiveCoachDecision, getHistoryRevisions, sameHistoryRevisions, type HistoryResultRevisions,
+} from "@/lib/history-result";
+import { calculateScore, getPassStatus } from "@/lib/score";
 import {
   formatPassThreshold, getSessionPassThreshold, isValidPassThreshold, samePassThreshold,
   type PassThreshold, type ThresholdCorrection,
 } from "@/lib/scoring-settings";
 import { PracticeDate } from "./PracticeDate";
+import { HistoryResultFormActions } from "./HistoryResultFormActions";
+
+const resultChangedMessage = "Hasil sesi sudah berubah. Buka kembali formulir untuk meninjau hasil terbaru.";
 
 function focusThresholdType(select: HTMLSelectElement | null) {
   select?.focus();
@@ -37,8 +43,9 @@ function CorrectionPreview({ practice, previous, next }: {
 }) {
   const before = calculateScore(practice, previous);
   const after = calculateScore(practice, next);
-  const currentStatus = before.isPassed ? "Lulus" : "Coba lagi";
-  const nextStatus = after.isPassed ? "Lulus" : "Coba lagi";
+  const coachDecision = getActiveCoachDecision(practice);
+  const currentStatus = getPassStatus(before.isPassed, Boolean(coachDecision))?.label;
+  const nextStatus = getPassStatus(after.isPassed)?.label;
 
   return (
     <div className="grid gap-1 rounded-xl bg-surface-muted px-3 py-2.5 text-sm">
@@ -47,21 +54,27 @@ function CorrectionPreview({ practice, previous, next }: {
         Batas lulus {formatPassThreshold(previous)} menjadi {formatPassThreshold(next)}
       </p>
       <p className="text-ink-muted">
-        {before.isPassed === after.isPassed ? `Status tetap ${currentStatus}` : `${currentStatus} menjadi ${nextStatus}`}
+        {currentStatus === nextStatus ? `Status tetap ${currentStatus}` : `${currentStatus} menjadi ${nextStatus}`}
         {` · Skor ${before.totalScore} / ${before.maxScore}`}
       </p>
+      {coachDecision && (
+        <p className="mt-1 font-medium text-ink">
+          Koreksi ini akan menonaktifkan kelulusan oleh pelatih.
+          {" "}Status sesi akan dihitung ulang dengan batas baru.
+        </p>
+      )}
     </div>
   );
 }
 
-function CorrectionEditor({ id, practice, threshold, revision, onClose }: {
+function CorrectionEditor({ id, practice, threshold, revisions, onClose }: {
   id: string;
   practice: PracticeHistory;
   threshold: PassThreshold;
-  revision: number;
+  revisions: HistoryResultRevisions;
   onClose: (saved: boolean) => void;
 }) {
-  const [original] = useState({ threshold, revision });
+  const [original] = useState({ threshold, revisions });
   const [next, setNext] = useState(threshold);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -71,7 +84,10 @@ function CorrectionEditor({ id, practice, threshold, revision, onClose }: {
   const maxValue = next.type === "points" ? maxScore : 100;
   const valid = isValidPassThreshold(next, maxScore);
   const changed = valid && !samePassThreshold(next, original.threshold);
-  const stale = original.revision !== revision;
+  const stale = !sameHistoryRevisions(original.revisions, revisions);
+  const staleMessage = original.revisions.threshold !== revisions.threshold
+    ? "Batas lulus sudah berubah. Buka kembali formulir untuk melihat batas terbaru."
+    : resultChangedMessage;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,11 +98,11 @@ function CorrectionEditor({ id, practice, threshold, revision, onClose }: {
     setError("");
 
     try {
-      await db.addThresholdCorrection(Number(practice.id), next, reason, original.revision);
+      await db.addThresholdCorrection(Number(practice.id), next, reason, original.revisions);
       onClose(true);
     } catch (error) {
-      setError(error instanceof ThresholdCorrectionConflict
-        ? "Batas lulus sudah berubah. Buka kembali formulir untuk melihat batas terbaru."
+      setError(error instanceof HistoryResultConflict
+        ? resultChangedMessage
         : "Koreksi belum tersimpan. Coba simpan lagi.");
     } finally {
       savePending.current = false;
@@ -138,29 +154,22 @@ function CorrectionEditor({ id, practice, threshold, revision, onClose }: {
       {changed && !stale && <CorrectionPreview practice={practice} previous={original.threshold} next={next} />}
       {(stale || error) && (
         <p role="alert" className="scoring-error">
-          {stale ? "Batas lulus sudah berubah. Buka kembali formulir untuk melihat batas terbaru." : error}
+          {stale ? staleMessage : error}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" disabled={saving} onClick={() => onClose(false)}
-          className="min-h-11 cursor-pointer rounded-xl border border-line px-4 text-sm font-semibold
-            hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"
-        >
-          Batal
-        </button>
-        <button type="submit" disabled={saving || stale || !changed || !reason.trim()}
-          className="min-h-11 cursor-pointer rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary
-            hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2
-            focus-visible:outline-primary disabled:cursor-default disabled:opacity-60"
-        >
-          {saving ? "Menyimpan…" : "Simpan koreksi"}
-        </button>
-      </div>
+      <HistoryResultFormActions
+        saving={saving} canSave={!stale && changed && Boolean(reason.trim())}
+        submitLabel="Simpan koreksi" onCancel={() => onClose(false)}
+      />
     </form>
   );
 }
 
-export function HistoryThreshold({ practice }: { practice: PracticeHistory }) {
+export function HistoryThreshold({ practice, disabled, onEditingChange }: {
+  practice: PracticeHistory;
+  disabled: boolean;
+  onEditingChange: (editing: boolean) => void;
+}) {
   const id = useId();
   const editTrigger = useRef<HTMLButtonElement>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -171,13 +180,16 @@ export function HistoryThreshold({ practice }: { practice: PracticeHistory }) {
   const threshold = latest?.next ?? getSessionPassThreshold(practice);
 
   function openEditor() {
+    if (disabled || editorOpen) return;
     setSaved(false);
     setEditorOpen(true);
+    onEditingChange(true);
   }
 
   function closeEditor(didSave: boolean) {
     setEditorOpen(false);
     setSaved(didSave);
+    onEditingChange(false);
     editTrigger.current?.focus();
   }
 
@@ -190,10 +202,11 @@ export function HistoryThreshold({ practice }: { practice: PracticeHistory }) {
         </div>
         <button
           type="button" ref={editTrigger} aria-expanded={editorOpen} aria-controls={`${id}-editor`}
-          aria-disabled={editorOpen} onClick={openEditor}
+          aria-disabled={editorOpen || disabled} onClick={openEditor}
           className="inline-flex min-h-11 cursor-pointer items-center rounded-sm text-sm font-semibold
             text-primary-dark underline decoration-current/50 underline-offset-4 hover:decoration-current
-            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:text-primary"
+            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:text-primary
+            aria-disabled:cursor-default aria-disabled:opacity-55"
         >
           Koreksi batas lulus
         </button>
@@ -202,7 +215,7 @@ export function HistoryThreshold({ practice }: { practice: PracticeHistory }) {
       <div id={`${id}-editor`} className={editorOpen ? "mt-3" : undefined}>
         {editorOpen && (
           <CorrectionEditor
-            id={`${id}-form`} practice={practice} threshold={threshold} revision={latest?.revision ?? 0}
+            id={`${id}-form`} practice={practice} threshold={threshold} revisions={getHistoryRevisions(practice)}
             onClose={closeEditor}
           />
         )}

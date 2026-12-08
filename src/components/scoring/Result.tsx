@@ -1,14 +1,18 @@
-import { calculateScore, type PracticeScores } from "@/lib/score";
+import { calculateScore, getPassStatus, type PracticeScores } from "@/lib/score";
 import { formatPassThreshold, getSessionPassThreshold, type PassThreshold } from "@/lib/scoring-settings";
 
 export interface ResultProps {
   practice: PracticeScores;
   passThreshold?: PassThreshold;
   thresholdCorrected?: boolean;
+  passedByCoach?: boolean;
 }
 
-export function Result({ practice, passThreshold = getSessionPassThreshold(practice), thresholdCorrected }: ResultProps) {
+export function Result({
+  practice, passThreshold = getSessionPassThreshold(practice), thresholdCorrected, passedByCoach,
+}: ResultProps) {
   const { maxScore, totalScore, percentage, isPassed } = calculateScore(practice, passThreshold);
+  const status = getPassStatus(isPassed, passedByCoach);
   const progress = Math.min(100, Math.max(0, percentage));
   const scoreSize = String(totalScore).length > 6
     ? "text-xl sm:text-3xl"
@@ -40,11 +44,11 @@ export function Result({ practice, passThreshold = getSessionPassThreshold(pract
             <strong className="text-base font-bold text-ink tabular-nums">{percentage.toFixed(1)}%</strong>
             {" dari skor maksimal"}
           </p>
-          {isPassed !== null && (
+          {status && (
             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-              isPassed ? "bg-primary-soft text-primary" : "bg-surface-muted text-ink"
+              status.passed ? "bg-primary-soft text-primary" : "bg-surface-muted text-ink"
             }`}>
-              {isPassed ? "Lulus" : "Coba lagi"}
+              {status.label}
             </span>
           )}
         </div>

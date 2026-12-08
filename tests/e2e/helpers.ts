@@ -58,6 +58,15 @@ export async function finish(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: "Selesai", exact: true }).click();
 }
 
+export async function openBelowThresholdHistory(page: Page) {
+  await seedDraft(page, { ...draft, passThreshold: { type: "points", value: 7 } });
+  await resume(page);
+  await finish(page);
+  await expect(page.getByRole("region", { name: "Hasil Latihan" })).toBeVisible();
+  await page.goto("/history");
+  await page.getByRole("link", { name: "Lihat detail Latihan uji" }).click();
+}
+
 export async function storedDraft(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem("endSession") ?? "null"));
 }

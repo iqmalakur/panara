@@ -176,11 +176,13 @@ export function PracticeResult({
   heading: Heading,
   passThreshold,
   thresholdCorrected,
+  passedByCoach,
 }: {
   practice: Practice;
   heading: "h1" | "h2";
   passThreshold?: PassThreshold;
   thresholdCorrected?: boolean;
+  passedByCoach?: boolean;
 }) {
   return (
     <section
@@ -201,7 +203,10 @@ export function PracticeResult({
           </Link>
         )}
       </div>
-      <Result practice={practice} passThreshold={passThreshold} thresholdCorrected={thresholdCorrected} />
+      <Result
+        practice={practice} passThreshold={passThreshold} thresholdCorrected={thresholdCorrected}
+        passedByCoach={passedByCoach}
+      />
     </section>
   );
 }

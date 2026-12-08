@@ -1,6 +1,7 @@
 "use client";
 
 import { getPracticeTitle } from "@/lib/practice-title";
+import { getActiveCoachDecision } from "@/lib/history-result";
 import { StoredPractice } from "@/components/StoredPractice";
 import { PracticeEnds, PracticeInfo, PracticeResult } from "@/components/PracticeDetails";
 import { HistorySessionTabs } from "./HistorySessionTabs";
@@ -41,6 +42,7 @@ export const HistoryDetail = ({ id, onBack }: { id: string; onBack: () => void }
             practice={practice} heading="h2"
             passThreshold={practice.thresholdCorrections.at(-1)?.next}
             thresholdCorrected={practice.thresholdCorrections.length > 0}
+            passedByCoach={Boolean(getActiveCoachDecision(practice))}
           />
           <PracticeInfo practice={practice} />
           <HistorySessionTabs practice={practice} onSaveNote={saveNote} />

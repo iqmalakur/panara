@@ -1,14 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { draft, fault, finish, installFaults, records, resume, seedDraft } from "./helpers";
-
-async function openScoringHistory(page: Page) {
-  await seedDraft(page, { ...draft, passThreshold: { type: "points", value: 7 } });
-  await resume(page);
-  await finish(page);
-  await expect(page.getByRole("region", { name: "Hasil Latihan" })).toBeVisible();
-  await page.goto("/history");
-  await page.getByRole("link", { name: "Lihat detail Latihan uji" }).click();
-}
+import { fault, installFaults, openBelowThresholdHistory, records } from "./helpers";
 
 async function openEditor(page: Page) {
   await page.getByRole("tab", { name: "Kelola hasil" }).click();
@@ -20,7 +11,7 @@ async function openEditor(page: Page) {
 test("corrects the pass threshold and keeps the original record and every correction", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await installFaults(page);
-  await openScoringHistory(page);
+  await openBelowThresholdHistory(page);
   const initialRecords = await records(page);
   const result = page.getByRole("region", { name: "Hasil Latihan" });
   const notes = page.getByRole("tab", { name: "Catatan" });
@@ -64,7 +55,8 @@ test("corrects the pass threshold and keeps the original record and every correc
 
   await fault(page);
   await save.click();
-  await expect(managePanel.getByRole("status")).toHaveText("Koreksi tersimpan.");
+  await expect(managePanel.getByRole("region", { name: "Batas lulus" }).getByRole("status"))
+    .toHaveText("Koreksi tersimpan.");
   await expect(result.getByText("Lulus", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Kembali ke Riwayat" }).click();
   const row = page.getByRole("link", { name: "Lihat detail Latihan uji" });
@@ -100,7 +92,7 @@ test("corrects the pass threshold and keeps the original record and every correc
 });
 
 test("prevents a second tab from saving a correction based on an outdated threshold", async ({ page, context }) => {
-  await openScoringHistory(page);
+  await openBelowThresholdHistory(page);
   const second = await context.newPage();
   await second.goto(page.url());
 

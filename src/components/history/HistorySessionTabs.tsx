@@ -2,6 +2,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { PracticeNote } from "@/components/PracticeDetails";
 import type { PracticeHistory } from "@/lib/db";
 import { getPracticeNote, type NoteSections } from "@/lib/notes";
+import { HistoryCoachDecision } from "./HistoryCoachDecision";
 import { HistoryThreshold } from "./HistoryThreshold";
 
 const tabs = [
@@ -10,6 +11,23 @@ const tabs = [
 ] as const;
 
 type Tab = (typeof tabs)[number]["id"];
+
+function HistoryResultManagement({ practice }: { practice: PracticeHistory }) {
+  const [editing, setEditing] = useState<"threshold" | "coach">();
+
+  return (
+    <div className="grid gap-3">
+      <HistoryThreshold
+        practice={practice} disabled={editing === "coach"}
+        onEditingChange={(open) => setEditing(open ? "threshold" : undefined)}
+      />
+      <HistoryCoachDecision
+        practice={practice} disabled={editing === "threshold"}
+        onEditingChange={(open) => setEditing(open ? "coach" : undefined)}
+      />
+    </div>
+  );
+}
 
 export function HistorySessionTabs({ practice, onSaveNote }: {
   practice: PracticeHistory;
@@ -59,7 +77,7 @@ export function HistorySessionTabs({ practice, onSaveNote }: {
           id={`${id}-panel-${tab}`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}
           hidden={selected !== tab}
         >
-          {tab === "notes" ? notes : <HistoryThreshold practice={practice} />}
+          {tab === "notes" ? notes : <HistoryResultManagement practice={practice} />}
         </div>
       ))}
     </div>

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { liveQuery } from "dexie";
 import { db, type Practice, type PracticeHistory } from "@/lib/db";
-import { calculateScore, getTotalArrows } from "@/lib/score";
+import { calculateHistoryScore, getActiveCoachDecision } from "@/lib/history-result";
+import { getPassStatus, getTotalArrows } from "@/lib/score";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { Alert } from "@/components/Alert";
 import { StatusCard } from "@/components/StatusCard";
@@ -24,7 +25,8 @@ function HistoryRow({
   onDelete: () => void;
 }) {
   const title = getPracticeTitle(practice);
-  const { totalScore, maxScore, isPassed } = calculateScore(practice, practice.thresholdCorrections.at(-1)?.next);
+  const { totalScore, maxScore, isPassed } = calculateHistoryScore(practice);
+  const status = getPassStatus(isPassed, Boolean(getActiveCoachDecision(practice)));
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-stretch">
@@ -61,9 +63,9 @@ function HistoryRow({
               <strong className="text-xl font-bold text-primary sm:text-2xl">{totalScore}</strong>
               {" / "}{maxScore}
             </p>
-            {isPassed !== null && (
-              <p className={`mt-1 text-xs font-semibold ${isPassed ? "text-primary" : "text-ink-muted"}`}>
-                {isPassed ? "Lulus" : "Coba lagi"}
+            {status && (
+              <p className={`mt-1 text-xs font-semibold ${status.passed ? "text-primary" : "text-ink-muted"}`}>
+                {status.label}
               </p>
             )}
           </div>

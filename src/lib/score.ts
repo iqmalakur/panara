@@ -17,6 +17,14 @@ export function getTotalArrows(practice: PracticeScores) {
     : practice.endCount * practice.arrowCount;
 }
 
+export function getPassStatus(isPassed: boolean | null, passedByCoach = false) {
+  if (isPassed === null) return null;
+  if (isPassed) return { label: "Lulus", passed: true };
+  return passedByCoach
+    ? { label: "Lulus oleh pelatih", passed: true }
+    : { label: "Coba lagi", passed: false };
+}
+
 export function calculateScore(
   practice: PracticeScores,
   passThreshold?: PassThreshold | number,

@@ -125,6 +125,119 @@ test("history shares one idle renderer across twenty ends and releases it on nav
   expect((await counts()).framebufferDeletions).toBeGreaterThan(before.framebufferDeletions);
 });
 
+test("history arrows move with the board during scroll and render distant boards in the same canvas", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await saveHistory(page, 6);
+  await page.goto("/history?id=1");
+  const section = page.getByRole("region", { name: "Rincian Rambahan" });
+  const canvas = section.locator("canvas");
+  const first = section.locator("[data-history-end]").first();
+  const last = section.locator("[data-history-end]").last();
+
+  await expect(section).toHaveAttribute("data-arrow-renderer", "ready");
+  await first.scrollIntoViewIfNeeded();
+  await expect(first).toBeInViewport({ ratio: 1 });
+
+  const movement = await first.evaluate((board) => {
+    const layer = board.closest("section")!.querySelector("canvas")!;
+    const boardTop = board.getBoundingClientRect().top;
+    const canvasTop = layer.getBoundingClientRect().top;
+
+    window.scrollBy({ top: 32, behavior: "instant" });
+
+    return {
+      board: board.getBoundingClientRect().top - boardTop,
+      canvas: layer.getBoundingClientRect().top - canvasTop,
+    };
+  });
+
+  expect(movement.board).toBeLessThan(0);
+  expect(movement.canvas).toBe(movement.board);
+
+  await last.scrollIntoViewIfNeeded();
+  async function canvasCovers(target: typeof first) {
+    const [layer, board] = await Promise.all([canvas.boundingBox(), target.boundingBox()]);
+    return layer !== null && board !== null && layer.y <= board.y && layer.y + layer.height >= board.y + board.height;
+  }
+  await expect.poll(() => canvasCovers(last)).toBe(true);
+
+  const scroll = await page.evaluate(() => window.scrollY);
+  await section.evaluate((element) => {
+    document.documentElement.style.overflowAnchor = "none";
+    const boards = element.querySelectorAll("[data-history-end]");
+    const shift = boards[boards.length - 1].getBoundingClientRect().top - boards[0].getBoundingClientRect().top;
+    const tabs = document.querySelector<HTMLElement>("[role=tablist]")!;
+    tabs.style.paddingBottom = `${shift}px`;
+  });
+
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => canvasCovers(first)).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  await expect(canvas).toHaveCount(1);
+});
+
+test("switching history tabs keeps arrows aligned without redrawing the canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await page.addInitScript(() => {
+    const state = window as typeof window & { drawnBoardOffset?: number; arrowDraws: number };
+    state.arrowDraws = 0;
+    const draw = WebGL2RenderingContext.prototype.drawElements;
+    WebGL2RenderingContext.prototype.drawElements = function (...args) {
+      const canvas = this.canvas;
+      if (canvas instanceof HTMLCanvasElement && this.isEnabled(this.SCISSOR_TEST)
+        && this.getParameter(this.FRAMEBUFFER_BINDING) === null) {
+        const [, y, , height] = this.getParameter(this.SCISSOR_BOX) as Int32Array;
+        const scale = canvas.clientHeight / this.drawingBufferHeight;
+        state.drawnBoardOffset = (this.drawingBufferHeight - y - height) * scale;
+        state.arrowDraws += 1;
+      }
+      return Reflect.apply(draw, this, args);
+    };
+  });
+  await saveHistory(page, 1);
+  await page.goto("/history?id=1");
+  const section = page.getByRole("region", { name: "Rincian Rambahan" });
+  const board = section.locator("[data-history-end]");
+  const notes = page.getByRole("tab", { name: "Catatan" });
+  const manage = page.getByRole("tab", { name: "Kelola hasil" });
+  const correction = page.getByRole("button", { name: "Koreksi batas lulus" });
+  const measurement = () => board.evaluate((element) => {
+    const state = window as typeof window & { drawnBoardOffset?: number; arrowDraws: number };
+    const canvas = element.closest("section")!.querySelector("canvas")!;
+    const top = element.getBoundingClientRect().top;
+    const drawnTop = canvas.getBoundingClientRect().top + (state.drawnBoardOffset ?? Infinity);
+    return { top, error: Math.abs(top - drawnTop), draws: state.arrowDraws };
+  });
+  const frames = () => page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+
+  await expect(section).toHaveAttribute("data-arrow-renderer", "ready");
+  await frames();
+  const initial = await measurement();
+  expect(initial.error).toBeLessThanOrEqual(1);
+
+  await manage.evaluate((tab: HTMLButtonElement) => tab.click());
+  await expect(correction).toBeVisible();
+  await frames();
+  const managed = await measurement();
+  expect(managed.top).toBeGreaterThan(initial.top);
+  expect(managed.error).toBeLessThanOrEqual(1);
+  expect(managed.draws).toBe(initial.draws);
+
+  await notes.evaluate((tab: HTMLButtonElement) => tab.click());
+  await expect(correction).toBeHidden();
+  await frames();
+  expect(await measurement()).toEqual(initial);
+
+  await board.evaluate((element: HTMLElement) => { element.style.marginTop = "4rem"; });
+  await expect.poll(async () => (await measurement()).draws).toBeGreaterThan(initial.draws);
+  expect((await measurement()).error).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("history keeps spatial markers and legacy scores when WebGL is unavailable", async ({ page }) => {
   await saveHistory(page, 1);
   const saved = await records(page);

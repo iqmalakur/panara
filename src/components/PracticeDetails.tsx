@@ -73,7 +73,7 @@ export function PracticeEnds({
     <section
       ref={surface}
       aria-labelledby="ends-heading"
-      className="flex flex-col gap-3 sm:gap-4"
+      className="relative flex flex-col gap-3 sm:gap-4"
       data-arrow-display={arrowModelsEnabled === false ? "dots" : undefined}
     >
       <h2 id="ends-heading" className="text-xl font-bold tracking-tight text-ink">Rincian Rambahan</h2>

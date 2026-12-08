@@ -17,9 +17,12 @@ export class HistoryArrowScene {
   private groups: Group[];
   private boards: HTMLElement[];
   private observer: ResizeObserver;
+  private maxCanvasSize: number;
   private frame = 0;
   private width = 0;
   private height = 0;
+  private top = 0;
+  private layoutDirty = true;
   private lost = false;
 
   constructor(
@@ -30,10 +33,12 @@ export class HistoryArrowScene {
   ) {
     this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
     this.renderer.setClearColor("#000000", 0);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const gl = this.renderer.getContext();
+    const viewportLimits = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+    this.maxCanvasSize = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...viewportLimits);
     this.renderer.autoClear = false;
     const canvas = this.renderer.domElement;
-    canvas.className = "fixed inset-0 z-10 pointer-events-none";
+    canvas.className = "absolute left-0 z-10 pointer-events-none";
     canvas.setAttribute("aria-hidden", "true");
     this.root.append(canvas);
     this.camera.position.z = 2400;
@@ -51,10 +56,19 @@ export class HistoryArrowScene {
       this.scene.add(group);
       return group;
     });
-    this.observer = new ResizeObserver(this.schedule);
+
+    const layout = root.parentElement;
+    this.observer = new ResizeObserver((entries) => {
+      // When the whole section moves, the canvas only needs to check its viewport coverage.
+      if (entries.some(({ target }) => target !== layout)) this.layoutDirty = true;
+      this.schedule();
+    });
+    this.observer.observe(root);
+    if (layout) this.observer.observe(layout);
     for (const board of this.boards) this.observer.observe(board);
+
     window.addEventListener("scroll", this.schedule, { passive: true });
-    window.addEventListener("resize", this.schedule);
+    window.addEventListener("resize", this.invalidateLayout);
     canvas.addEventListener("webglcontextlost", this.contextLost);
     canvas.addEventListener("webglcontextrestored", this.contextRestored);
     this.render();
@@ -62,40 +76,71 @@ export class HistoryArrowScene {
   }
 
   private schedule = () => {
-    cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(this.render);
+    if (!this.frame) this.frame = requestAnimationFrame(this.render);
+  };
+
+  private invalidateLayout = () => {
+    this.layoutDirty = true;
+    this.schedule();
   };
 
   private render = () => {
+    this.frame = 0;
     if (this.lost) return;
-    const width = document.documentElement.clientWidth;
-    const height = window.innerHeight;
-    if (width !== this.width || height !== this.height) {
-      this.width = width;
-      this.height = height;
-      this.renderer.setSize(width, height);
-      this.camera.left = -width / 2;
-      this.camera.right = width / 2;
-      this.camera.top = height / 2;
-      this.camera.bottom = -height / 2;
-      this.camera.updateProjectionMatrix();
-    }
+
+    const sectionHeight = this.root.clientHeight;
+    const viewportTop = -this.root.getBoundingClientRect().top;
+    const viewportHeight = window.innerHeight;
+    const buffer = Math.ceil(viewportHeight / 3);
+    const width = this.root.clientWidth;
+    const height = Math.min(sectionHeight, viewportHeight + 2 * buffer);
+    if (width === 0 || height === 0) return;
+
+    // The canvas moves with the boards. Refill it before scrolling reaches an edge of the rendered area.
+    const top = Math.min(sectionHeight - height, Math.max(0, Math.floor(viewportTop) - buffer));
+    const coversViewport = this.top <= Math.max(0, viewportTop)
+      && this.top + this.height >= Math.min(sectionHeight, viewportTop + viewportHeight);
+    const pixelRatio = Math.min(window.devicePixelRatio, 2, this.maxCanvasSize / Math.max(width, height));
+    const resized = width !== this.width || height !== this.height || pixelRatio !== this.renderer.getPixelRatio();
+    if (!this.layoutDirty && !resized && coversViewport && Math.abs(top - this.top) < buffer / 2) return;
+
+    this.layoutDirty = false;
+    this.top = top;
+    this.renderer.domElement.style.top = `${top}px`;
+    if (resized) this.resize(width, height, pixelRatio);
+
     this.renderer.setScissorTest(false);
     this.renderer.clear();
-    this.boards.forEach((element, index) => this.drawBoard(element, index));
+    const origin = this.renderer.domElement.getBoundingClientRect();
+    this.boards.forEach((element, index) => this.drawBoard(element, index, origin));
   };
 
-  private drawBoard(element: HTMLElement, index: number) {
+  private resize(width: number, height: number, pixelRatio: number) {
+    this.width = width;
+    this.height = height;
+    this.renderer.setDrawingBufferSize(width, height, pixelRatio);
+    this.renderer.domElement.style.width = `${width}px`;
+    this.renderer.domElement.style.height = `${height}px`;
+    this.camera.left = -width / 2;
+    this.camera.right = width / 2;
+    this.camera.top = height / 2;
+    this.camera.bottom = -height / 2;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private drawBoard(element: HTMLElement, index: number, origin: DOMRect) {
     const rect = element.getBoundingClientRect();
-    const left = Math.max(0, rect.left);
-    const right = Math.min(this.width, rect.right);
-    const top = Math.max(0, rect.top);
-    const bottom = Math.min(this.height, rect.bottom);
+    const boardLeft = rect.left - origin.left;
+    const boardTop = rect.top - origin.top;
+    const left = Math.max(0, boardLeft);
+    const right = Math.min(this.width, boardLeft + rect.width);
+    const top = Math.max(0, boardTop);
+    const bottom = Math.min(this.height, boardTop + rect.height);
     if (right <= left || bottom <= top) return;
 
     const group = this.groups[index];
-    const center = new Vector3(rect.left + rect.width / 2 - this.width / 2,
-      this.height / 2 - rect.top - rect.height / 2, 0);
+    const center = new Vector3(boardLeft + rect.width / 2 - this.width / 2,
+      this.height / 2 - boardTop - rect.height / 2, 0);
     const size = Math.min(170, rect.width * 0.476) * 3 * 0.9;
     let arrowIndex = 0;
     for (const entry of this.ends[index]) {
@@ -120,11 +165,14 @@ export class HistoryArrowScene {
     event.preventDefault();
     this.lost = true;
     cancelAnimationFrame(this.frame);
+    this.frame = 0;
     this.availability(false);
   };
 
   private contextRestored = () => {
     this.lost = false;
+    this.layoutDirty = true;
+    cancelAnimationFrame(this.frame);
     this.render();
     this.availability(true);
   };
@@ -133,7 +181,7 @@ export class HistoryArrowScene {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     window.removeEventListener("scroll", this.schedule);
-    window.removeEventListener("resize", this.schedule);
+    window.removeEventListener("resize", this.invalidateLayout);
     this.renderer.domElement.removeEventListener("webglcontextlost", this.contextLost);
     this.renderer.domElement.removeEventListener("webglcontextrestored", this.contextRestored);
     disposePetungArrow(this.template);

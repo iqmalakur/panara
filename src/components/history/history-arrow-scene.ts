@@ -4,7 +4,8 @@ import {
 } from "three";
 import type { TargetConfig } from "@/types/target";
 import type { ArrowEntry } from "@/types/target-session";
-import { createPetungArrow, disposePetungArrow } from "@/lib/petung-arrow";
+import { createArrowModel, disposeArrowModel } from "@/lib/arrow-model";
+import type { ArrowStyle } from "@/lib/arrow-style";
 import { createScoringArrow, poseScoringArrow, scoringArrowRotation } from "../scoring/target-arrow-pose";
 import { createArrowShadows } from "../scoring/arrow-shadows";
 
@@ -13,7 +14,7 @@ export class HistoryArrowScene {
   private shadows: ReturnType<typeof createArrowShadows>;
   private scene = new Scene();
   private camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 4800);
-  private template = createPetungArrow();
+  private template: Group;
   private groups: Group[];
   private boards: HTMLElement[];
   private observer: ResizeObserver;
@@ -29,9 +30,11 @@ export class HistoryArrowScene {
     private root: HTMLElement,
     private target: TargetConfig,
     private ends: ArrowEntry[][],
+    private style: ArrowStyle,
     private availability: (ready: boolean) => void,
   ) {
     this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
+    this.template = createArrowModel(style);
     this.renderer.setClearColor("#000000", 0);
     const gl = this.renderer.getContext();
     const viewportLimits = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
@@ -47,15 +50,7 @@ export class HistoryArrowScene {
     this.shadows = createArrowShadows(this.renderer, this.scene, key);
     this.scene.add(key, this.shadows.surface);
     this.boards = Array.from(root.querySelectorAll<HTMLElement>("[data-history-end]"));
-    this.groups = ends.map((entries) => {
-      const group = new Group();
-      for (const entry of entries) {
-        if (entry.status === "hit" || entry.status === "miss") group.add(createScoringArrow(this.template));
-      }
-      group.visible = false;
-      this.scene.add(group);
-      return group;
-    });
+    this.groups = this.createGroups();
 
     const layout = root.parentElement;
     this.observer = new ResizeObserver((entries) => {
@@ -73,6 +68,30 @@ export class HistoryArrowScene {
     canvas.addEventListener("webglcontextrestored", this.contextRestored);
     this.render();
     this.availability(true);
+  }
+
+  setStyle(style: ArrowStyle) {
+    if (style === this.style) return;
+
+    const previous = this.template;
+    this.template = createArrowModel(style);
+    this.style = style;
+    this.scene.remove(...this.groups);
+    this.groups = this.createGroups();
+    disposeArrowModel(previous);
+    this.invalidateLayout();
+  }
+
+  private createGroups() {
+    return this.ends.map((entries) => {
+      const group = new Group();
+      for (const entry of entries) {
+        if (entry.status === "hit" || entry.status === "miss") group.add(createScoringArrow(this.template));
+      }
+      group.visible = false;
+      this.scene.add(group);
+      return group;
+    });
   }
 
   private schedule = () => {
@@ -184,7 +203,7 @@ export class HistoryArrowScene {
     window.removeEventListener("resize", this.invalidateLayout);
     this.renderer.domElement.removeEventListener("webglcontextlost", this.contextLost);
     this.renderer.domElement.removeEventListener("webglcontextrestored", this.contextRestored);
-    disposePetungArrow(this.template);
+    disposeArrowModel(this.template);
     this.shadows.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

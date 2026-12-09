@@ -3,12 +3,14 @@ import {
   HemisphereLight, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { createPetungArrow, disposePetungArrow } from "@/lib/petung-arrow";
+import { ARROW_LENGTH, createArrowModel, disposeArrowModel, getArrowPart } from "@/lib/arrow-model";
+import type { ArrowStyle } from "@/lib/arrow-style";
 
 export type ArrowView = "full" | "point" | "tail";
 
-export function createPetungViewer(
+export function createArrowViewer(
   container: HTMLDivElement,
+  initialStyle: ArrowStyle,
   onError: () => void,
   onReady: () => void,
 ) {
@@ -16,15 +18,16 @@ export function createPetungViewer(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
-  renderer.domElement.setAttribute("aria-label", "Model 3D panah bambu petung");
+  renderer.domElement.setAttribute("aria-label", "Model 3D panah");
   renderer.domElement.setAttribute("role", "img");
   container.appendChild(renderer.domElement);
 
   const scene = new Scene();
-  const arrow = createPetungArrow();
+  let style = initialStyle;
+  let arrow = createArrowModel(style);
   const display = new Group();
   display.add(arrow);
-  arrow.position.y = 4.2;
+  arrow.position.y = ARROW_LENGTH / 2;
   scene.add(display);
 
   scene.add(new HemisphereLight("#fff3d9", "#56776c", 3));
@@ -55,16 +58,17 @@ export function createPetungViewer(
     display.rotation.set(0, 0, width > height ? -Math.PI / 2.4 : -0.16);
     display.updateMatrixWorld(true);
 
-    const subject = view === "point"
-      ? arrow.getObjectByName("steel-point")!
-      : view === "tail" ? arrow.getObjectByName("feather-1")! : display;
-    const bounds = new Box3().setFromObject(subject);
+    const bounds = new Box3();
+    if (view === "point") bounds.setFromObject(getArrowPart(arrow, "point"));
+    else if (view === "tail") {
+      bounds.setFromObject(getArrowPart(arrow, "index-fletching"));
+      bounds.expandByObject(getArrowPart(arrow, "nock"));
+    } else bounds.setFromObject(display);
     const target = bounds.getCenter(new Vector3());
-    const size = view === "tail"
-      ? new Vector3(2.4, 2.4, 2.4) : bounds.getSize(new Vector3());
+    const size = bounds.getSize(new Vector3());
     const halfFov = camera.fov * Math.PI / 360;
     const distance = Math.max(size.y, size.x / camera.aspect)
-      / (2 * Math.tan(halfFov)) * 1.25;
+      / (2 * Math.tan(halfFov)) * 1.45;
 
     camera.position.copy(target).add(new Vector3(0.15, 0.12, distance));
     controls.target.copy(target);
@@ -90,6 +94,18 @@ export function createPetungViewer(
   frame();
 
   return {
+    setStyle(next: ArrowStyle) {
+      if (style === next) return;
+
+      const replacement = createArrowModel(next);
+      replacement.position.copy(arrow.position);
+      display.remove(arrow);
+      disposeArrowModel(arrow);
+      arrow = replacement;
+      style = next;
+      display.add(arrow);
+      render();
+    },
     show(next: ArrowView) {
       view = next;
       frame();
@@ -103,9 +119,10 @@ export function createPetungViewer(
       controls.dispose();
       renderer.domElement.removeEventListener("webglcontextlost", lost);
       renderer.domElement.removeEventListener("webglcontextrestored", restored);
-      disposePetungArrow(arrow);
+      disposeArrowModel(arrow);
       renderer.dispose();
       renderer.domElement.remove();
+      renderer.forceContextLoss();
     },
   };
 }

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DirectionalLight, PCFShadowMap, Scene, Vector3, type WebGLRenderer } from "three";
 import { createArrowShadows } from "../components/scoring/arrow-shadows";
+import { createArrowModel, disposeArrowModel } from "./arrow-model";
+import { PETUNG_STYLE, SHAFTS } from "./arrow-style";
 import { createPetungArrow, disposePetungArrow } from "./petung-arrow";
 import { createScoringArrow, poseArrowShadow, poseScoringArrow, scoringArrowRotation, scoringLaunchOffset }
   from "../components/scoring/target-arrow-pose";
@@ -91,7 +93,10 @@ test("the shadow stays compact during zoom and its tip reaches the board at impa
 });
 
 test("embedded shadows grow with visible shaft length on either side of the light", () => {
-  const template = createPetungArrow();
+  const template = createArrowModel({
+    ...PETUNG_STYLE, shaft: "aluminum", shaftColor: SHAFTS.aluminum.finishes[0].color,
+    fletching: "parabolic", point: "bullet",
+  });
   const arrow = createScoringArrow(template);
   const light = new DirectionalLight();
   const shadows = createArrowShadows({ shadowMap: {} } as WebGLRenderer, new Scene(), light);
@@ -120,5 +125,5 @@ test("embedded shadows grow with visible shaft length on either side of the ligh
   }
 
   shadows.dispose();
-  disposePetungArrow(template);
+  disposeArrowModel(template);
 });

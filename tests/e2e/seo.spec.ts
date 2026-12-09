@@ -73,7 +73,7 @@ test("robots allows crawlers and points to the sitemap", async ({ request }) => 
   expect(sitemapUrls.sort()).toEqual([`${siteOrigin}/`, landingUrl]);
 });
 
-const utilityRoutes = ["/history", "/setting", "/arrow-preview", "/offline.html"];
+const utilityRoutes = ["/history", "/setting", "/arrow-editor", "/offline.html"];
 
 for (const path of utilityRoutes) {
   test(`${path} serves a noindex directive`, async ({ page }) => {

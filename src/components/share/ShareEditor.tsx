@@ -8,6 +8,8 @@ import { getPracticeTitle } from "@/lib/practice-title";
 import { calculateScore, getTotalArrows } from "@/lib/score";
 import { insideBox } from "@/lib/target-geometry";
 import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
+import type { ArrowStyle } from "@/lib/arrow-style";
+import { useArrowStyle } from "@/lib/arrow-style-storage";
 import type { ArrowEntry } from "@/types/target-session";
 import { renderPosterArrows } from "./poster-arrow-layer";
 import {
@@ -71,26 +73,28 @@ function usePosterPhoto() {
   return { photo, opacity, setOpacity, status, selectPhoto, resetPhoto };
 }
 
-function useArrowLayer(practice: Practice, entries: ArrowEntry[], enabled: boolean) {
-  const [layer, setLayer] = useState<{ practice: Practice; canvas: HTMLCanvasElement | null }>();
-  const arrowLayer = layer?.practice === practice ? layer.canvas : undefined;
+function useArrowLayer(practice: Practice, entries: ArrowEntry[], style: ArrowStyle | undefined, enabled: boolean) {
+  const [layer, setLayer] = useState<{
+    practice: Practice; style: ArrowStyle; canvas: HTMLCanvasElement | null;
+  }>();
+  const arrowLayer = layer?.practice === practice && layer.style === style ? layer.canvas : undefined;
 
   useEffect(() => {
     const target = practice.targetSnapshot;
-    if (!enabled || arrowLayer !== undefined || !target || entries.length === 0) return;
+    if (!enabled || arrowLayer !== undefined || !target || !style || entries.length === 0) return;
 
     const frame = requestAnimationFrame(() => {
       try {
         const { width, height } = getPosterBoardSize(target);
-        const canvas = renderPosterArrows(target, entries, width, height);
-        setLayer({ practice, canvas });
+        const canvas = renderPosterArrows(target, entries, width, height, style);
+        setLayer({ practice, style, canvas });
       } catch {
-        setLayer({ practice, canvas: null });
+        setLayer({ practice, style, canvas: null });
       }
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [practice, entries, enabled, arrowLayer]);
+  }, [practice, entries, enabled, style, arrowLayer]);
 
   return arrowLayer;
 }
@@ -224,6 +228,7 @@ export function ShareEditor({ practice }: { practice: Practice }) {
   const [title, setTitle] = useState(originalTitle);
   const [posterDots, setPosterDots] = useState<boolean>();
   const arrowModelsEnabled = useArrowModelsEnabled();
+  const arrowStyle = useArrowStyle();
   const preferenceLoaded = arrowModelsEnabled !== undefined;
   const useDots = posterDots ?? (arrowModelsEnabled === false);
   const [saving, setSaving] = useState(false);
@@ -231,7 +236,7 @@ export function ShareEditor({ practice }: { practice: Practice }) {
   const background = usePosterPhoto();
   const markers = useMemo(() => getMarkers(practice), [practice]);
   const hasPositions = markers.entries.length > 0;
-  const arrowLayer = useArrowLayer(practice, markers.entries, preferenceLoaded && !useDots);
+  const arrowLayer = useArrowLayer(practice, markers.entries, arrowStyle, preferenceLoaded && !useDots);
   const arrowLoading = hasPositions && !useDots && arrowLayer === undefined;
   const effectiveTitle = title.trim() || originalTitle;
   const canvas = usePosterCanvas(

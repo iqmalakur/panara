@@ -87,7 +87,6 @@ export function End({ target, entries, disabled, allowSlotChanges, onChange, onB
         </div>
         <ArrowDock
           entries={entries} selected={selected} disabled={busy}
-          showModels={arrowModelsEnabled !== false}
           onSelect={setSelected} onRemove={removeSelected}
           onAddSlot={allowSlotChanges ? addSlot : undefined}
           onDeleteSlot={allowSlotChanges ? deleteSlot : undefined}

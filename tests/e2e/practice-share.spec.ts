@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { draft, finish, records, resume, seedDraft } from "./helpers";
+import { draft, finish, records, resume, seedDraft, storedDraft } from "./helpers";
 
 type PosterRegion = [x: number, y: number, width: number, height: number];
 type DrawWindow = typeof window & { posterMeshDraws: number };
@@ -71,6 +71,59 @@ async function waitForShareCache(page: Page) {
     return Boolean(navigator.serviceWorker.controller && cached);
   }), { timeout: 10_000 }).toBe(true);
 }
+
+test("a saved global style updates an open practice, history, and exported poster", async ({ context, page }) => {
+  await seedDraft(page);
+  await resume(page);
+  const scoring = page.locator(".scoring-surface");
+  await expect(scoring).toHaveAttribute("data-arrow-renderer", "ready");
+  const initialDraft = await storedDraft(page);
+  const scoringBefore = await page.getByTestId("scoring-box").screenshot();
+
+  const editor = await context.newPage();
+  await editor.goto("/arrow-editor");
+  await editor.getByRole("combobox", { name: "Batang", exact: true }).selectOption("carbon");
+  await editor.getByRole("combobox", { name: "Sirip", exact: true }).selectOption("high");
+  const lime = editor.getByRole("group", { name: /^Warna sirip indeks/ }).getByRole("radio", { name: "Lime" });
+  await lime.press("Space");
+  await expect(lime).toBeChecked();
+  const save = editor.getByRole("button", { name: "Simpan", exact: true });
+  await save.click();
+  await expect(editor.getByText("Gaya panah tersimpan.")).toBeVisible();
+
+  await expect.poll(() => page.getByTestId("scoring-box").screenshot()).not.toEqual(scoringBefore);
+  await expect(scoring.locator("canvas.target-arrow-canvas")).toHaveCount(1);
+  expect(await storedDraft(page)).toEqual(initialDraft);
+  await finish(page);
+  await expect(page.getByRole("heading", { name: "Hasil Latihan", exact: true })).toBeVisible();
+  const saved = await records(page);
+
+  const history = await context.newPage();
+  await history.goto("/history?id=1");
+  const ends = history.getByRole("region", { name: "Rincian Rambahan" });
+  await expect(ends).toHaveAttribute("data-arrow-renderer", "ready");
+  const historyBoard = ends.locator("[data-history-end]").first();
+  const styledHistory = await historyBoard.screenshot();
+
+  const canvas = await openShareEditor(page, draft.title);
+  await expect(canvas).toHaveAccessibleDescription(/Skor 6 dari 12/);
+  const styledPng = await downloadPoster(page);
+  const styledRegion = await posterRegion(canvas, targetCenter);
+  expect(await posterRegion(canvas, targetCenter, styledPng)).toEqual(styledRegion);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/arrow-editor-styled-poster.png", fullPage: true });
+
+  await editor.getByRole("button", { name: "Pulihkan bawaan" }).click();
+  await save.click();
+
+  await expect.poll(() => historyBoard.screenshot()).not.toEqual(styledHistory);
+  await expect(ends.locator("canvas")).toHaveCount(1);
+  await expect.poll(() => posterRegion(canvas, targetCenter)).not.toEqual(styledRegion);
+  const petungPng = await downloadPoster(page);
+  expect(await posterRegion(canvas, targetCenter, petungPng)).not.toEqual(styledRegion);
+  expect(await records(page)).toEqual(saved);
+});
 
 test("a completed practice downloads a Story PNG", async ({ page }) => {
   await seedDraft(page, {

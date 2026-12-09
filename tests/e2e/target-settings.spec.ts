@@ -286,7 +286,6 @@ test("disabling arrow models uses dots across scoring, results, history, and sha
   await resume(page);
   await expect(surface).toHaveAttribute("data-arrow-display", "dots");
   await expect(surface.locator(".dock-arrow-dot")).toBeVisible();
-  await expect(surface.locator(".dock-arrow-fallback")).toHaveCount(0);
 
   await placeArrow(page, 1.2, 0);
 

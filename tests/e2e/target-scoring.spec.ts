@@ -563,7 +563,7 @@ test("keyboard entry and reduced motion complete a session without numeric input
   await expect(page.getByRole("heading", { name: "Hasil Latihan", exact: true })).toBeVisible();
 });
 
-test("unavailable WebGL uses the PNG while keeping target input usable", async ({ page }) => {
+test("unavailable WebGL uses a neutral marker while keeping target input usable", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type, ...args) {
@@ -572,12 +572,10 @@ test("unavailable WebGL uses the PNG while keeping target input usable", async (
   });
   await emptySession(page, 1);
   const slot = page.getByRole("button", { name: "Panah 1, Belum dipasang", exact: true });
-  const placeholder = slot.locator("img");
+  const placeholder = slot.locator(".dock-arrow-dot");
 
   await expect(placeholder).toBeVisible();
-  await expect(placeholder).toHaveAttribute("src", /\.png$/);
-  await expect.poll(() => placeholder.evaluate((image: HTMLImageElement) => image.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(placeholder).toHaveAttribute("aria-hidden", "true");
 
   await placeArrow(page);
 
@@ -585,6 +583,37 @@ test("unavailable WebGL uses the PNG while keeping target input usable", async (
   await expect(page.getByTestId("total-score")).toHaveText("6");
   await expect(page.getByRole("button", { name: "Panah 1, Skor 6", exact: true })).toBeVisible();
   await expect(page.getByTestId("scoring-box").locator("[data-arrow-id]")).toHaveCount(1);
+});
+
+test("saving an arrow style in another tab does not interrupt a held aim", async ({ context, page }) => {
+  await emptySession(page, 1);
+  const box = page.getByTestId("scoring-box");
+  const surface = page.locator(".scoring-surface");
+  await expect(surface).toHaveAttribute("data-arrow-renderer", "ready");
+
+  const editor = await context.newPage();
+  await editor.goto("/arrow-editor");
+  await editor.getByRole("combobox", { name: "Batang", exact: true }).selectOption("carbon");
+  const saveStyle = editor.getByRole("button", { name: "Simpan", exact: true });
+  const initial = await storedDraft(page);
+
+  await page.bringToFront();
+  await box.scrollIntoViewIfNeeded();
+  const bounds = (await box.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await expect(box).toHaveAttribute("data-aim-state", "aiming");
+
+  // Keep the scoring tab in focus while the editor commits its draft.
+  await saveStyle.evaluate((button: HTMLButtonElement) => button.click());
+  await expect(editor.getByText("Gaya panah tersimpan.")).toBeVisible();
+  await expect(box).toHaveAttribute("data-aim-state", "aiming");
+  expect(await storedDraft(page)).toEqual(initial);
+
+  await page.mouse.up();
+
+  await expect(page.getByTestId("total-score")).toHaveText("6");
+  await expect(surface.locator("canvas.target-arrow-canvas")).toHaveCount(1);
 });
 
 test("draft write failure keeps the old draft and supports explicit retry", async ({ page }) => {

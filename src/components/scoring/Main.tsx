@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { preload } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/Alert";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -12,7 +11,6 @@ import { useScoringNavigationGuard } from "@/components/layout/ScoringNavigation
 import { completeEnd, entryScore, finishEndCount, firstIncompleteEnd } from "@/lib/target-session";
 import { Setup } from "./Setup";
 import { End } from "./End";
-import arrowPlaceholder from "./petung-arrow-placeholder.png";
 import { useScoringBack } from "./useScoringBack";
 import { useScoringSession } from "./useScoringSession";
 
@@ -184,7 +182,6 @@ function StorageMessages({ scoring }: { scoring: Scoring }) {
 
 export function Main() {
   // The offline page cache includes assets preloaded in the document.
-  preload(arrowPlaceholder.src, { as: "image" });
 
   const scoring = useScoringSession();
   const { session, result, dialog, initial } = scoring;

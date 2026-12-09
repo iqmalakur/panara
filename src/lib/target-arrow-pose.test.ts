@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Mesh, Vector3 } from "three";
+import { ARROW_ENTRY_OFFSET, createArrowModel, disposeArrowModel, getArrowPart } from "./arrow-model";
+import { PETUNG_STYLE, SHAFTS } from "./arrow-style";
 import { createPetungArrow, disposePetungArrow } from "./petung-arrow";
 import {
   createScoringArrow, poseScoringArrow, scoringArrowRotation,
@@ -63,6 +65,29 @@ test("each placement preserves its own last aim rotation and exact entry point",
 
   assert.equal(template.getObjectByName("steel-point")!.visible, true);
   disposePetungArrow(template);
+});
+
+test("a customized point follows the embedded pose and keeps the same shaft entry", () => {
+  const template = createArrowModel({
+    ...PETUNG_STYLE, shaft: "carbon", shaftColor: SHAFTS.carbon.finishes[0].color,
+    fletching: "high", nock: "plastic", point: "bullet",
+  });
+  const arrow = createScoringArrow(template);
+  arrow.position.set(45, -80, 0);
+  const rotation = scoringArrowRotation(arrow.position, new Vector3());
+
+  poseScoringArrow(arrow, 459, true, rotation);
+  arrow.updateMatrixWorld(true);
+
+  const model = arrow.children[0];
+  const entry = model.localToWorld(new Vector3(0, -ARROW_ENTRY_OFFSET, 0));
+  assert.ok(entry.distanceTo(arrow.position) < 1e-10);
+  assert.equal(getArrowPart(model, "point").visible, false);
+  assert.ok((getArrowPart(arrow.children[1], "index-fletching") as Mesh).castShadow);
+
+  poseScoringArrow(arrow, 115, false, rotation);
+  assert.equal(getArrowPart(model, "point").visible, true);
+  disposeArrowModel(template);
 });
 
 test("aim rotation tracks the destination from one fixed launch without changing its position", () => {

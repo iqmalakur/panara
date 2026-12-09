@@ -1,14 +1,11 @@
-import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { ArrowEntry } from "@/types/target-session";
 import { entryLabel } from "@/lib/target-session";
-import arrowPlaceholder from "./petung-arrow-placeholder.png";
 
 interface ArrowDockProps {
   entries: ArrowEntry[];
   selected: number;
   disabled: boolean;
-  showModels: boolean;
   onSelect: (index: number) => void;
   onRemove: () => void;
   onAddSlot?: () => void;
@@ -16,7 +13,7 @@ interface ArrowDockProps {
 }
 
 export function ArrowDock({
-  entries, selected, disabled, showModels, onSelect, onRemove, onAddSlot, onDeleteSlot,
+  entries, selected, disabled, onSelect, onRemove, onAddSlot, onDeleteSlot,
 }: ArrowDockProps) {
   const active = entries[selected];
   const scroll = useRef<HTMLDivElement>(null);
@@ -64,14 +61,6 @@ export function ArrowDock({
             >
               {entry.status !== "empty" ? (
                 <span className="dock-used-score">{entry.status === "miss" ? "M" : entry.score}</span>
-              ) : showModels ? (
-                <Image
-                  src={arrowPlaceholder}
-                  alt=""
-                  className="dock-arrow-fallback"
-                  loading="eager"
-                  unoptimized
-                />
               ) : (
                 <span aria-hidden="true" className="dock-arrow-dot" />
               )}

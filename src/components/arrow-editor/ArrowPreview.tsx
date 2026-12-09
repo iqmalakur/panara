@@ -1,33 +1,41 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ArrowView, createPetungViewer } from "./petung-arrow-viewer";
+import type { ArrowStyle } from "@/lib/arrow-style";
+import styles from "@/app/arrow-editor/editor.module.css";
+import type { ArrowView, createArrowViewer } from "./arrow-viewer";
 
 const views = [
   { id: "full", label: "Panah utuh" },
-  { id: "point", label: "Ujung logam" },
-  { id: "tail", label: "Bulu & nock" },
+  { id: "tail", label: "Ekor" },
+  { id: "point", label: "Ujung" },
 ] as const;
 
-export function PetungArrowPreview() {
+export function ArrowPreview({ style }: { style: ArrowStyle }) {
   const container = useRef<HTMLDivElement>(null);
-  const viewer = useRef<ReturnType<typeof createPetungViewer> | null>(null);
+  const viewer = useRef<ReturnType<typeof createArrowViewer> | null>(null);
+  const latestStyle = useRef(style);
   const [view, setView] = useState<ArrowView>("full");
   const [status, setStatus] = useState("Memuat model panah…");
 
   useEffect(() => {
+    latestStyle.current = style;
+    viewer.current?.setStyle(style);
+  }, [style]);
+
+  useEffect(() => {
     let disposed = false;
     const failed = () => {
-      if (!disposed) setStatus(
-        "Preview 3D tidak tersedia. Aktifkan WebGL 2 lalu muat ulang halaman.",
-      );
+      if (!disposed) setStatus("Pratinjau 3D tidak tersedia. Kamu tetap bisa mengedit dan menyimpan gaya.");
     };
-    const ready = () => { if (!disposed) setStatus(""); };
+    const ready = () => {
+      if (!disposed) setStatus("");
+    };
 
-    import("./petung-arrow-viewer").then(({ createPetungViewer }) => {
+    import("./arrow-viewer").then(({ createArrowViewer }) => {
       if (disposed || !container.current) return;
 
-      viewer.current = createPetungViewer(container.current, failed, ready);
+      viewer.current = createArrowViewer(container.current, latestStyle.current, failed, ready);
       ready();
     }).catch(failed);
 
@@ -39,17 +47,14 @@ export function PetungArrowPreview() {
   }, []);
 
   return (
-    <section className="petung-viewer" aria-label="Preview panah bambu petung">
-      <div className="petung-viewer-top">
-        <span className="petung-viewer-label">PETUNG / 01</span>
-        <span className="petung-live"><i /> MODEL 3D</span>
+    <section className={styles.viewer} aria-label="Pratinjau panah">
+      <div className={styles.previewStage}>
+        <div className={styles.canvas} ref={container} />
+        {status && <p className={styles.previewStatus} role="status">{status}</p>}
       </div>
 
-      <div className="petung-stage" ref={container} />
-      {status && <p className="petung-status" role="status">{status}</p>}
-
-      <div className="petung-viewer-bottom">
-        <div className="petung-views" role="group" aria-label="Bagian panah">
+      <div className={styles.viewerControls}>
+        <div className={styles.viewOptions} role="group" aria-label="Bagian panah">
           {views.map(({ id, label }) => (
             <button
               key={id}
@@ -66,25 +71,21 @@ export function PetungArrowPreview() {
           ))}
         </div>
 
-        <div className="petung-rotate" role="group" aria-label="Putar model">
+        <div className={styles.rotation} role="group" aria-label="Putar model">
           <button
             type="button"
             aria-label="Putar panah ke kiri"
             disabled={Boolean(status)}
             onClick={() => viewer.current?.rotate(-1)}
-          >←</button>
+          >Kiri</button>
           <button
             type="button"
             aria-label="Putar panah ke kanan"
             disabled={Boolean(status)}
             onClick={() => viewer.current?.rotate(1)}
-          >→</button>
+          >Kanan</button>
         </div>
       </div>
-
-      <p className="petung-hint">
-        Geser untuk memutar · Cubit atau scroll untuk memperbesar
-      </p>
     </section>
   );
 }

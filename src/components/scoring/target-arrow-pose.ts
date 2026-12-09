@@ -1,4 +1,5 @@
-import { Euler, Group, Mesh, Vector3 } from "three";
+import { Euler, Group, Mesh, Vector3, type Object3D } from "three";
+import { ARROW_ENTRY_OFFSET, ARROW_LENGTH, getArrowPart } from "@/lib/arrow-model";
 import { ARROW_SHADOW_LAYER, BOARD_LIGHT_OFFSET } from "./arrow-shadows";
 
 const shaft = new Vector3();
@@ -21,7 +22,7 @@ export function createScoringArrow(template: Group) {
   const caster = new Group();
   // Only the shaft, point, nock and feathers contribute to the small silhouette.
   for (const part of template.children) {
-    if (part.name) caster.add(part.clone(true));
+    if (part.userData.arrowPart) caster.add(part.clone(true));
   }
   caster.traverse((part) => {
     part.layers.set(ARROW_SHADOW_LAYER);
@@ -47,7 +48,7 @@ export function poseArrowShadow(arrow: Group, embedded: boolean, boardScale = ar
   // The apparent zoom near the camera does not magnify a directional shadow on the board.
   const ratio = boardScale / arrow.scale.x;
   caster.scale.set(0.6 * ratio, lengthScale * ratio, 0.6 * ratio);
-  caster.position.y = embedded ? 0.66 * caster.scale.y : 0;
+  caster.position.y = embedded ? ARROW_ENTRY_OFFSET * caster.scale.y : 0;
 }
 
 export function scoringArrowRotation(launch: Vector3, impact: Vector3) {
@@ -57,12 +58,16 @@ export function scoringArrowRotation(launch: Vector3, impact: Vector3) {
 }
 
 export function poseScoringArrow(arrow: Group, size: number, embedded: boolean, rotation: Euler) {
-  arrow.scale.setScalar(size / 8.4);
+  arrow.scale.setScalar(size / ARROW_LENGTH);
   arrow.rotation.copy(rotation);
   const model = arrow.children[0];
   model.rotation.y = -Math.PI / 2;
   // Keep the shaft entry at the stored point while burying the metal tip.
-  model.position.y = embedded ? 0.66 : 0;
-  model.getObjectByName("steel-point")!.visible = !embedded;
+  setArrowEmbedded(model, embedded);
   poseArrowShadow(arrow, embedded);
+}
+
+export function setArrowEmbedded(model: Object3D, embedded: boolean) {
+  model.position.y = embedded ? ARROW_ENTRY_OFFSET : 0;
+  getArrowPart(model, "point").visible = !embedded;
 }

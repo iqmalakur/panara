@@ -140,6 +140,13 @@ test("the offline status page follows Panara theme and retries the original deta
 });
 
 test("the offline status page can open Practice before its first visit", async ({ context, page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type, ...args) {
+      return type === "webgl2" ? null : Reflect.apply(getContext, this, [type, ...args]);
+    } as typeof getContext;
+  });
+
   await page.goto("/setting");
   await expect.poll(() => page.evaluate(async () => {
     const practice = await caches.match("/", { cacheName: "manah-home-v1" });
@@ -160,7 +167,5 @@ test("the offline status page can open Practice before its first visit", async (
   await expect(page.getByRole("heading", { name: /Rambahan 1 dari/ })).toBeVisible();
 
   const slot = page.getByRole("button", { name: "Panah 1, Belum dipasang", exact: true });
-  const placeholder = slot.locator("img");
-  await expect.poll(() => placeholder.evaluate((image: HTMLImageElement) => image.naturalWidth))
-    .toBeGreaterThan(0);
+  await expect(slot.locator(".dock-arrow-dot")).toBeVisible();
 });

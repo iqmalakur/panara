@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { setArrowModelsEnabled, useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 
@@ -49,6 +50,13 @@ export function DisplaySettings() {
             peer-focus-visible:outline-primary peer-disabled:opacity-50"
         />
       </label>
+      <Link
+        className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-bold text-primary"
+        href="/arrow-editor"
+        prefetch={false}
+      >
+        Edit Panah
+      </Link>
       {saveFailed && (
         <p role="alert" className="scoring-error">Gagal menyimpan pengaturan model panah. Coba lagi.</p>
       )}

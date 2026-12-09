@@ -4,9 +4,11 @@ import {
 } from "three";
 import type { ArrowEntry } from "@/types/target-session";
 import type { TargetConfig, TargetPoint } from "@/types/target";
-import { createPetungArrow, disposePetungArrow } from "@/lib/petung-arrow";
+import { ARROW_LENGTH, createArrowModel, disposeArrowModel } from "@/lib/arrow-model";
+import type { ArrowStyle } from "@/lib/arrow-style";
 import {
   createScoringArrow, poseArrowShadow, poseScoringArrow, scoringArrowRotation, scoringLaunchOffset,
+  setArrowEmbedded,
 } from "./target-arrow-pose";
 import { createArrowShadows } from "./arrow-shadows";
 
@@ -34,7 +36,8 @@ export class TargetArrowScene {
   private shadows: ReturnType<typeof createArrowShadows>;
   private scene = new Scene();
   private camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 4800);
-  private template = createPetungArrow();
+  private template: Group;
+  private pendingStyle?: ArrowStyle;
   private arrows = new Map<string, Group>();
   private flights = new Map<string, Flight>();
   private previous = new Map<string, string>();
@@ -51,9 +54,11 @@ export class TargetArrowScene {
     private root: HTMLDivElement,
     private box: HTMLDivElement,
     private target: TargetConfig,
+    private style: ArrowStyle,
     private availability: (ready: boolean) => void,
   ) {
     this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
+    this.template = createArrowModel(style);
     this.renderer.setClearColor("#000000", 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.domElement.className = "target-arrow-canvas";
@@ -100,7 +105,7 @@ export class TargetArrowScene {
         this.flights.set(entry.id, {
           kind: "shot", start: staged ? arrow.position.clone() : this.readyTip(),
           end: this.impact(entry, this.box.getBoundingClientRect()), time: performance.now(),
-          startScale: staged ? arrow.scale.x : this.arrowSize() * 2.2 / 8.4, endScale: 1,
+          startScale: staged ? arrow.scale.x : this.arrowSize() * 2.2 / ARROW_LENGTH, endScale: 1,
           rotation: this.orientation(entry),
         });
       }
@@ -125,6 +130,30 @@ export class TargetArrowScene {
     this.selected = selected;
     this.layout();
     this.previous = new Map(entries.map((entry) => [entry.id, entry.status]));
+  }
+
+  setStyle(style: ArrowStyle) {
+    this.pendingStyle = style === this.style ? undefined : style;
+    if (this.pendingStyle && !this.preparing && !this.flights.size) this.layout();
+  }
+
+  private replaceArrowModels() {
+    const style = this.pendingStyle;
+    if (!style || this.preparing || this.flights.size) return;
+
+    const previous = this.template;
+    this.template = createArrowModel(style);
+    this.style = style;
+    this.pendingStyle = undefined;
+
+    for (const [id, arrow] of this.arrows) {
+      this.scene.remove(arrow);
+      const replacement = createScoringArrow(this.template);
+      this.arrows.set(id, replacement);
+      this.scene.add(replacement);
+    }
+
+    disposeArrowModel(previous);
   }
 
   private pixel(x: number, y: number) {
@@ -192,6 +221,8 @@ export class TargetArrowScene {
   private layout = () => {
     const root = this.root.getBoundingClientRect();
     if (!root.width || !root.height || this.lost) return;
+
+    this.replaceArrowModels();
     const above = Math.max(260, root.top);
     const left = Math.max(0, root.left);
     const width = Math.max(root.width, document.documentElement.clientWidth);
@@ -234,13 +265,17 @@ export class TargetArrowScene {
         poseArrowShadow(arrow, embedded, flight.endScale);
         if (embedded) setArrowLayer(arrow, BOARD);
         const model = arrow.children[0];
-        model.position.y = embedded ? 0.66 : 0;
-        model.getObjectByName("steel-point")!.visible = !embedded;
+        setArrowEmbedded(model, embedded);
         const settle = Math.min(1, Math.max(0, (elapsed - 420) / 180));
         model.position.y += Math.sin(settle * Math.PI * 4) * 0.035 * (1 - settle);
       }
       if (t === 1) this.flights.delete(id);
     }
+    if (this.pendingStyle && !this.flights.size && !this.preparing) {
+      this.layout();
+      return;
+    }
+
     this.renderer.autoClear = false;
     this.renderer.setScissorTest(false);
     this.renderer.clear();
@@ -288,7 +323,7 @@ export class TargetArrowScene {
     this.reduced.removeEventListener("change", this.motionChanged);
     this.renderer.domElement.removeEventListener("webglcontextlost", this.contextLost);
     this.renderer.domElement.removeEventListener("webglcontextrestored", this.contextRestored);
-    disposePetungArrow(this.template);
+    disposeArrowModel(this.template);
     this.shadows.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

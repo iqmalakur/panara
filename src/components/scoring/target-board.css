@@ -242,16 +242,7 @@
   color: var(--scorecard-muted);
 }
 
-.dock-arrow-fallback {
-  position: absolute;
-  top: 9px;
-  left: 50%;
-  width: 16px;
-  height: auto;
-  transform: translateX(-50%);
-}
-
-.arrows-ready .dock-arrow-fallback {
+.arrows-ready .dock-arrow-dot {
   visibility: hidden;
 }
 

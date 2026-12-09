@@ -3,7 +3,8 @@ import {
   InstancedMesh, LineSegments, Mesh, OrthographicCamera, Scene, Vector3,
   WebGLRenderer, type Object3D,
 } from "three";
-import { createPetungArrow, disposePetungArrow } from "@/lib/petung-arrow";
+import { createArrowModel, disposeArrowModel } from "@/lib/arrow-model";
+import type { ArrowStyle } from "@/lib/arrow-style";
 import { insideBox } from "@/lib/target-geometry";
 import type { TargetConfig } from "@/types/target";
 import type { ArrowEntry } from "@/types/target-session";
@@ -76,6 +77,7 @@ export function renderPosterArrows(
   entries: ArrowEntry[],
   width: number,
   height: number,
+  style: ArrowStyle,
 ): HTMLCanvasElement {
   const snapshot = document.createElement("canvas");
   snapshot.width = width;
@@ -89,7 +91,7 @@ export function renderPosterArrows(
   const context = snapshot.getContext("2d");
   if (!context) throw new Error("Canvas 2D is unavailable");
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
-  const template = createPetungArrow();
+  const template = createArrowModel(style);
   const arrow = createScoringArrow(template);
   const scene = new Scene();
   const key = new DirectionalLight("#fff3da", 4);
@@ -135,7 +137,7 @@ export function renderPosterArrows(
     for (const { mesh } of meshBatches) mesh.dispose();
     for (const { mesh } of featherLines) mesh.geometry.dispose();
     shadows.dispose();
-    disposePetungArrow(template);
+    disposeArrowModel(template);
     renderer.dispose();
     renderer.forceContextLoss();
   }

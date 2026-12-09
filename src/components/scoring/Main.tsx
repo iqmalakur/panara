@@ -109,6 +109,7 @@ function SessionScreen({
         <End
           key={session.currentEnd}
           entries={entries} target={session.targetSnapshot} allowSlotChanges={isPractice}
+          recordedEntries={recorded} inputMethod={session.inputMethod ?? "board"}
           disabled={scoring.pending || Boolean(scoring.dialog)}
           onChange={updateEnd} onBusyChange={setAiming}
           onReset={(afterReset) => setDialog({

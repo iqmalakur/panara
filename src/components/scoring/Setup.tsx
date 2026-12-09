@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { SessionMode, SetupDraft } from "@/types/target-session";
+import type { ScoringInputMethod, SessionMode, SetupDraft } from "@/types/target-session";
 import type { TargetConfig } from "@/types/target";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { isValidDistance } from "@/lib/practice-validation";
 import { formatPassThreshold, type PassThreshold } from "@/lib/scoring-settings";
 import { getScoringMaxScore, isValidSetupDraft } from "@/lib/target-session";
 import { TargetBoard } from "./TargetBoard";
+import { InputMethodPicker } from "./InputMethodPicker";
 
 export interface SetupProps {
   setup: SetupDraft;
@@ -16,7 +17,7 @@ export interface SetupProps {
   passThreshold: PassThreshold;
   disabled: boolean;
   onEdit: (setup: SetupDraft) => void;
-  onStart: (mode: SessionMode) => void;
+  onStart: (mode: SessionMode, inputMethod: ScoringInputMethod) => void;
 }
 
 function SetupCounts({ setup, onEdit }: Pick<SetupProps, "setup" | "onEdit">) {
@@ -72,6 +73,7 @@ function ScoringSummary({ setup, passThreshold, maxScore, thresholdBlocked }:
 
 export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart }: SetupProps) {
   const [mode, setMode] = useState<SessionMode>("scoring");
+  const [inputMethod, setInputMethod] = useState(setup.inputMethod ?? "board");
   const [distanceError, setDistanceError] = useState(false);
   const [date] = useState(() => new Date());
   const highest = Math.max(...target.rings.map((ring) => ring.score));
@@ -84,7 +86,7 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
       className="scoring-setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!thresholdBlocked && isValidSetupDraft(setup)) onStart(mode);
+        if (!thresholdBlocked && isValidSetupDraft(setup)) onStart(mode, inputMethod);
       }}
     >
       <fieldset className="setup-layout" disabled={disabled}>
@@ -127,6 +129,8 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
               </label>
             ))}
           </fieldset>
+
+          <InputMethodPicker value={inputMethod} onChange={setInputMethod} />
 
           <div>
             <label className="scoring-field">

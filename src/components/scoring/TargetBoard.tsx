@@ -3,16 +3,18 @@ import type { TargetConfig } from "@/types/target";
 import type { ArrowEntry } from "@/types/target-session";
 import { entryLabel } from "@/lib/target-session";
 import { pointPercent } from "@/lib/target-geometry";
+import { ILLUSTRATED_POSITIONS } from "@/lib/quick-score";
 import "./target-scoring.css";
 import "./target-board.css";
 
 interface TargetBoardProps {
   target: TargetConfig;
   entries?: ArrowEntry[];
+  numberedMarkers?: boolean;
   children?: ReactNode;
 }
 
-export function TargetBoard({ target, entries = [], children }: TargetBoardProps) {
+export function TargetBoard({ target, entries = [], numberedMarkers, children }: TargetBoardProps) {
   return (
     <div
       className="target-board"
@@ -56,8 +58,12 @@ export function TargetBoard({ target, entries = [], children }: TargetBoardProps
           style={pointPercent(target, entry)}
           data-arrow-id={entry.id}
           data-arrow-status={entry.status}
-          aria-label={`Panah ${index + 1}, ${entryLabel(entry)}`}
-        />
+          data-position-source={numberedMarkers ? entry.positionSource : undefined}
+          aria-label={`Panah ${index + 1}, ${entryLabel(entry)}${numberedMarkers && entry.positionSource
+            ? ` · ${ILLUSTRATED_POSITIONS}` : ""}`}
+        >
+          {numberedMarkers && <span className="target-marker-number" aria-hidden="true">{index + 1}</span>}
+        </span>
       ))}
       {children}
     </div>

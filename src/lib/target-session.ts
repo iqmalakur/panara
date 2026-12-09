@@ -20,7 +20,12 @@ export function validCounts(value: unknown): value is SessionSetup {
 
 export function isValidSetupDraft(value: unknown): value is SetupDraft {
   return validCounts(value) && isRecord(value) && value.schemaVersion === 2
-    && typeof value.title === "string" && isValidDistance(value.distance);
+    && typeof value.title === "string" && isValidDistance(value.distance)
+    && validInputMethod(value.inputMethod);
+}
+
+function validInputMethod(value: unknown) {
+  return value === undefined || value === "board" || value === "quick";
 }
 
 export function getScoringMaxScore(setup: SessionSetup, target: TargetConfig) {
@@ -82,6 +87,8 @@ export function scoreProjection(session: TargetSession) {
 
 export function validEntry(value: unknown, target: TargetConfig): value is ArrowEntry {
   if (!isRecord(value) || typeof value.id !== "string" || !value.id) return false;
+  if (value.positionSource !== undefined && (value.positionSource !== "quick"
+    || (value.status !== "hit" && value.status !== "miss"))) return false;
   if (value.status === "empty") return value.score === undefined && value.x === undefined
     && value.y === undefined && value.ringId === undefined;
   if (value.status === "legacy") return value.x === undefined && value.y === undefined
@@ -103,6 +110,7 @@ export function validEndNotes(value: unknown, endCount: number) {
 export function isValidTargetSession(value: unknown): value is TargetSession {
   if (!isRecord(value) || value.schemaVersion !== 2 || value.isStarted !== true
     || typeof value.title !== "string" || !isValidDistance(value.distance)
+    || !validInputMethod(value.inputMethod)
     || !Array.isArray(value.ends) || value.ends.length === 0
     || value.endCount !== value.ends.length
     || typeof value.sessionId !== "string"

@@ -9,6 +9,7 @@ interface ArrowDockProps {
   selected: number;
   disabled: boolean;
   showModels: boolean;
+  compact?: boolean;
   onSelect: (index: number) => void;
   onRemove: () => void;
   onAddSlot?: () => void;
@@ -16,9 +17,10 @@ interface ArrowDockProps {
 }
 
 export function ArrowDock({
-  entries, selected, disabled, showModels, onSelect, onRemove, onAddSlot, onDeleteSlot,
+  entries, selected, disabled, showModels, compact, onSelect, onRemove, onAddSlot, onDeleteSlot,
 }: ArrowDockProps) {
   const active = entries[selected];
+  const available = entries.filter((entry) => entry.status === "empty").length;
   const scroll = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
 
@@ -33,13 +35,13 @@ export function ArrowDock({
   }, [selected, entries.length]);
 
   return (
-    <section className="arrow-dock" data-testid="arrow-dock" aria-label="Panahmu">
+    <section className="arrow-dock" data-compact={compact || undefined} data-testid="arrow-dock" aria-label="Panahmu">
       <div className="arrow-dock-label">
         <div>
           <h2>Daftar panah</h2>
           <p>
-            Panah terpilih {selected + 1}/{entries.length}
-            {` · ${entries.filter((entry) => entry.status === "empty").length} tersedia`}
+            {!compact && `Panah terpilih ${selected + 1}/${entries.length} · `}
+            {available} tersedia
           </p>
         </div>
         <button
@@ -47,7 +49,7 @@ export function ArrowDock({
           disabled={disabled || !active || active.status === "empty"}
           onClick={onRemove}
         >
-          {active?.status === "legacy" ? "Kosongkan" : "Cabut"}
+          {compact || active?.status === "legacy" ? "Kosongkan" : "Cabut"}
         </button>
       </div>
       <div ref={scroll} className="arrow-dock-scroll" role="group" aria-label="Pilihan panah">
@@ -64,6 +66,8 @@ export function ArrowDock({
             >
               {entry.status !== "empty" ? (
                 <span className="dock-used-score">{entry.status === "miss" ? "M" : entry.score}</span>
+              ) : compact ? (
+                <span className="dock-used-score" aria-hidden="true">–</span>
               ) : showModels ? (
                 <Image
                   src={arrowPlaceholder}

@@ -2,10 +2,14 @@ import type { TargetConfig, TargetPoint } from "./target";
 import type { EndNoteFields } from "../lib/notes";
 import type { PassThreshold } from "../lib/scoring-settings";
 
+export type PositionedArrow = TargetPoint & { id: string; positionSource?: "quick" } & (
+  | { status: "hit"; ringId: string; score: number }
+  | { status: "miss" }
+);
+
 export type ArrowEntry =
   | { id: string; status: "empty" }
-  | ({ id: string; status: "hit"; ringId: string; score: number } & TargetPoint)
-  | ({ id: string; status: "miss" } & TargetPoint)
+  | PositionedArrow
   | { id: string; status: "legacy"; score: number };
 
 export interface SessionSetup {
@@ -17,9 +21,11 @@ export interface SetupDraft extends SessionSetup {
   schemaVersion: 2;
   title: string;
   distance: number;
+  inputMethod?: ScoringInputMethod;
 }
 
 export type SessionMode = "scoring" | "practice";
+export type ScoringInputMethod = "board" | "quick";
 
 export type SessionModeFields =
   | { mode?: "scoring"; arrowCount: number; passThreshold?: PassThreshold; minimumPassedScore?: number }

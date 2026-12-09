@@ -2,7 +2,9 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AlertProps } from "@/components/Alert";
-import type { ArrowEntry, SessionMode, SetupDraft, TargetSession } from "@/types/target-session";
+import type {
+  ArrowEntry, ScoringInputMethod, SessionMode, SetupDraft, TargetSession,
+} from "@/types/target-session";
 import { getEndNote, type EndNoteSections, type NoteSections } from "@/lib/notes";
 import { db, type Practice } from "@/lib/db";
 import { createTarget, prepareTargetSettings, readTargetSettings } from "@/lib/target-settings";
@@ -71,7 +73,7 @@ function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
     catch { setMessage(STORAGE_WARNING); }
   };
 
-  const prepareSession = (mode: SessionMode) => {
+  const prepareSession = (mode: SessionMode, inputMethod: ScoringInputMethod) => {
     if (!isValidSetupDraft(setup)) return;
     let settings;
 
@@ -87,7 +89,7 @@ function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
     if (threshold?.type === "points" && threshold.value > getScoringMaxScore(setup, settings.target)) return;
 
     return {
-      session: createTargetSession(setup, settings.target, mode, threshold),
+      session: createTargetSession({ ...setup, inputMethod }, settings.target, mode, threshold),
       settingsSaved: settings.saved,
     };
   };
@@ -223,15 +225,16 @@ export function useScoringSession() {
     if (loaded.session) promptResume(loaded.session, loaded.converted);
   });
 
-  const start = (mode: SessionMode) => {
+  const start = (mode: SessionMode, inputMethod: ScoringInputMethod) => {
     if (initial?.blocked || initial?.settingsError) return;
-    const prepared = prepareSession(mode);
+    const prepared = prepareSession(mode, inputMethod);
     if (!prepared) return;
 
     completed.current = false;
     setResult(null);
     setCleanupFailed(false);
     commit(prepared.session);
+    if ((setup.inputMethod ?? "board") !== inputMethod) editSetup({ ...setup, inputMethod });
     if (!prepared.settingsSaved) setMessage((previous) => previous
       + " Pengaturan target tidak tersedia. Sesi ini memakai konfigurasi terakhir yang ditampilkan.");
   };

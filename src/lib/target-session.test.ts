@@ -94,8 +94,8 @@ assert.equal(isValidTargetSession({ ...largePractice, currentEnd: 22 }), false);
 assert.equal(isValidTargetSession({ ...largePractice, endCount: 1, currentEnd: 1, ends: [[]] }), false);
 
 const fresh = createTargetSession({
-  schemaVersion: 2, title: "", distance: 8, endCount: 4, arrowCount: 12,
-}, createTarget(), "practice");
+  schemaVersion: 2, title: "", distance: 8, endCount: 4, arrowCount: 12, mode: "practice",
+}, createTarget());
 
 assert.equal(fresh.ends[0].length, 5);
 assert.equal(firstIncompleteEnd(fresh.ends, finishEndCount(fresh)), 1);

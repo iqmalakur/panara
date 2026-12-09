@@ -1,15 +1,15 @@
-.input-method {
+.setup-option-picker {
   width: 100%;
   color: var(--ink);
   font-size: 0.875rem;
 }
 
-.input-method legend {
+.setup-option-picker legend {
   padding: 0;
   font-weight: 650;
 }
 
-.input-method-options {
+.setup-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
@@ -20,7 +20,7 @@
   background: var(--surface-muted);
 }
 
-.input-method-options label {
+.setup-options label {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -33,24 +33,24 @@
   cursor: pointer;
 }
 
-.input-method-options label:has(:checked) {
+.setup-options label:has(:checked) {
   color: var(--primary-dark);
   background: var(--surface);
 }
 
-.input-method input,
+.setup-option-picker input,
 .quick-score-option input {
   flex: none;
   margin: 0;
   accent-color: var(--primary);
 }
 
-:is(.input-method-options, .quick-score-grid) label:has(:focus-visible) {
+:is(.setup-options, .quick-score-grid) label:has(:focus-visible) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
-:is(.input-method, .quick-scores):disabled label {
+:is(.setup-option-picker, .quick-scores):disabled label {
   opacity: 0.65;
   cursor: default;
 }

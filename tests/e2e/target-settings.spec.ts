@@ -155,6 +155,9 @@ test("a scoring session keeps its pass threshold through resume and history", as
     schemaVersion: 2, title: "Uji batas lulus", distance: 8, endCount: 1, arrowCount: 2,
   })));
   await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
+  const title = page.getByLabel("Nama sesi (opsional)");
+  await expect(title).toHaveValue("");
+  await title.fill("Uji batas lulus");
   await page.getByRole("button", { name: "Mulai latihan" }).click();
 
   expect((await storedDraft(page)).passThreshold).toEqual({ type: "percentage", value: 75 });
@@ -177,6 +180,9 @@ test("a scoring session keeps its pass threshold through resume and history", as
   await expect(result).toContainText("50.0%");
   await expect(result).toContainText("Batas lulus 75%");
   await expect(result).toContainText("Coba lagi");
+
+  await page.getByRole("button", { name: "Ulangi lagi", exact: true }).click();
+  await expect(title).toHaveValue("");
 
   await page.goto("/history");
   const historyItem = page.getByRole("link", { name: "Lihat detail Uji batas lulus" });
@@ -209,7 +215,7 @@ test("fixed points gate Scoring setup and stay with the session", async ({ page,
   await expect(type).toHaveValue("points");
   await expect(points).toHaveValue("12");
   await page.evaluate(() => localStorage.setItem("setup", JSON.stringify({
-    schemaVersion: 2, title: "Uji poin tetap", distance: 8, endCount: 1, arrowCount: 1,
+    schemaVersion: 2, title: "", distance: 8, endCount: 1, arrowCount: 1,
   })));
   await page.goto("/");
   const start = page.getByRole("button", { name: "Mulai latihan" });
@@ -226,6 +232,7 @@ test("fixed points gate Scoring setup and stay with the session", async ({ page,
   await expect(start).toBeDisabled();
   await page.getByRole("button", { name: "Tambah panah", exact: true }).click();
   await expect(start).toBeEnabled();
+  await page.getByLabel("Nama sesi (opsional)").fill("Uji poin tetap");
   await start.click();
 
   expect((await storedDraft(page)).passThreshold).toEqual({ type: "points", value: 12 });

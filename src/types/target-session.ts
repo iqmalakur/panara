@@ -21,6 +21,7 @@ export interface SetupDraft extends SessionSetup {
   schemaVersion: 2;
   title: string;
   distance: number;
+  mode?: SessionMode;
   inputMethod?: ScoringInputMethod;
 }
 
@@ -31,7 +32,7 @@ export type SessionModeFields =
   | { mode?: "scoring"; arrowCount: number; passThreshold?: PassThreshold; minimumPassedScore?: number }
   | { mode: "practice"; arrowCount?: never; passThreshold?: never; minimumPassedScore?: never };
 
-export type TargetSession = Omit<SetupDraft, "arrowCount"> & SessionModeFields & EndNoteFields & {
+export type TargetSession = Omit<SetupDraft, "arrowCount" | "mode"> & SessionModeFields & EndNoteFields & {
   sessionId: string;
   currentEnd: number;
   isStarted: true;

@@ -29,7 +29,7 @@ export async function loadScoringState() {
   let preferences: unknown;
   try {
     preferences = savedSetup === null ? null : JSON.parse(savedSetup);
-    if (isValidSetupDraft(preferences)) state.setup = preferences;
+    if (isValidSetupDraft(preferences)) state.setup = { ...preferences, title: "" };
     else if (isValidSetup(preferences)) state.setup = {
       ...DEFAULT_SETUP, endCount: preferences.endCount, arrowCount: preferences.arrowCount,
     };

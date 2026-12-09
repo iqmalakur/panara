@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { ScoringInputMethod, SessionMode, SetupDraft } from "@/types/target-session";
+import type { ScoringInputMethod, SetupDraft } from "@/types/target-session";
 import type { TargetConfig } from "@/types/target";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { isValidDistance } from "@/lib/practice-validation";
 import { formatPassThreshold, type PassThreshold } from "@/lib/scoring-settings";
 import { getScoringMaxScore, isValidSetupDraft } from "@/lib/target-session";
 import { TargetBoard } from "./TargetBoard";
-import { InputMethodPicker } from "./InputMethodPicker";
+import { SetupOptionPicker } from "./SetupOptionPicker";
 
 export interface SetupProps {
   setup: SetupDraft;
@@ -17,7 +17,7 @@ export interface SetupProps {
   passThreshold: PassThreshold;
   disabled: boolean;
   onEdit: (setup: SetupDraft) => void;
-  onStart: (mode: SessionMode, inputMethod: ScoringInputMethod) => void;
+  onStart: (title: string, inputMethod: ScoringInputMethod) => void;
 }
 
 function SetupCounts({ setup, onEdit }: Pick<SetupProps, "setup" | "onEdit">) {
@@ -72,7 +72,8 @@ function ScoringSummary({ setup, passThreshold, maxScore, thresholdBlocked }:
 }
 
 export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart }: SetupProps) {
-  const [mode, setMode] = useState<SessionMode>("scoring");
+  const mode = setup.mode ?? "scoring";
+  const [title, setTitle] = useState("");
   const [inputMethod, setInputMethod] = useState(setup.inputMethod ?? "board");
   const [distanceError, setDistanceError] = useState(false);
   const [date] = useState(() => new Date());
@@ -86,7 +87,7 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
       className="scoring-setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!thresholdBlocked && isValidSetupDraft(setup)) onStart(mode, inputMethod);
+        if (!thresholdBlocked && isValidSetupDraft(setup)) onStart(title, inputMethod);
       }}
     >
       <fieldset className="setup-layout" disabled={disabled}>
@@ -112,25 +113,19 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
         </section>
 
         <div className="setup-fields">
-          <fieldset className="flex items-center gap-2">
-            <legend className="mb-1 text-sm font-semibold">Mode</legend>
-            {([["scoring", "Scoring"], ["practice", "Latihan"]] as const).map(([value, label]) => (
-              <label
-                key={value}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line
-                  bg-surface px-3 has-checked:border-primary has-checked:bg-primary-soft"
-              >
-                <input
-                  type="radio" name="mode" value={value}
-                  className="accent-primary"
-                  checked={mode === value} onChange={() => setMode(value)}
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
+          <SetupOptionPicker
+            legend="Mode"
+            options={[["scoring", "Scoring"], ["practice", "Latihan"]]}
+            value={mode}
+            onChange={(mode) => onEdit({ ...setup, mode })}
+          />
 
-          <InputMethodPicker value={inputMethod} onChange={setInputMethod} />
+          <SetupOptionPicker
+            legend="Cara input"
+            options={[["board", "Papan Target"], ["quick", "Skor Cepat"]]}
+            value={inputMethod}
+            onChange={setInputMethod}
+          />
 
           <div>
             <label className="scoring-field">
@@ -167,9 +162,9 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
           <label className="scoring-field">
             Nama sesi (opsional)
             <input
-              value={setup.title}
+              value={title}
               placeholder={getPracticeTitle({ distance: setup.distance, createdAt: date }, mode)}
-              onChange={(event) => onEdit({ ...setup, title: event.target.value })}
+              onChange={(event) => setTitle(event.target.value)}
             />
           </label>
         </div>

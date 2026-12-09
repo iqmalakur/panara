@@ -111,9 +111,13 @@ test("removed arrows require explicit placement rather than automatic misses", a
     .toHaveCount(2);
 });
 
-test("new sessions use settings and preserve unfinished setup fields", async ({ page }) => {
+test("new sessions keep setup preferences and start with an empty session name", async ({ page }) => {
   await page.goto("/");
   const distance = page.getByLabel("Jarak (meter)");
+  const title = page.getByLabel("Nama sesi (opsional)");
+  const mode = page.getByRole("group", { name: "Mode", exact: true });
+  const scoring = mode.getByRole("radio", { name: "Scoring" });
+  const practice = mode.getByRole("radio", { name: "Latihan" });
   for (const invalid of ["", "0", "151", "1.5"]) {
     await distance.fill(invalid);
     await page.getByRole("button", { name: "Mulai latihan" }).click();
@@ -122,18 +126,36 @@ test("new sessions use settings and preserve unfinished setup fields", async ({ 
   }
 
   await distance.fill("18");
-  await page.getByLabel("Nama sesi (opsional)").fill("Latihan sore");
+  await title.fill("Latihan sore");
+  await scoring.press("ArrowRight");
+  await expect(practice).toBeChecked();
   await page.getByRole("link", { name: "Ubah target" }).click();
   await page.getByRole("button", { name: "Ring 6–10", exact: true }).click();
   await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).click();
   await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
 
-  await expect(page.getByLabel("Nama sesi (opsional)")).toHaveValue("Latihan sore");
+  await expect(practice).toBeChecked();
+  await expect(title).toHaveValue("");
   await expect(distance).toHaveValue("18");
+  await scoring.check();
+  await page.reload();
+  await expect(scoring).toBeChecked();
+  await title.fill("Sesi baru");
   await page.getByRole("button", { name: "Mulai latihan" }).click();
   await expect(page.getByRole("heading", { name: /Rambahan 1 dari/ })).toBeVisible();
+
   const saved = await storedDraft(page);
+  expect(saved.title).toBe("Sesi baru");
   expect(saved.targetSnapshot.rings.map((ring: { score: number }) => ring.score)).toEqual([10, 9, 8, 7, 6]);
   expect(saved.endCount).toBe(4);
   expect(saved.arrowCount).toBe(5);
+
+  await page.reload();
+  await resume(page);
+  expect((await storedDraft(page)).title).toBe("Sesi baru");
+  await page.getByRole("button", { name: "Batalkan latihan", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ya, batalkan" }).click();
+
+  await expect(title).toHaveValue("");
+  await expect(scoring).toBeChecked();
 });

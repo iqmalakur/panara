@@ -1,5 +1,5 @@
 import type {
-  ArrowEntry, SessionMode, SessionModeFields, SessionSetup, SetupDraft, TargetSession,
+  ArrowEntry, SessionModeFields, SessionSetup, SetupDraft, TargetSession,
 } from "../types/target-session";
 import type { TargetConfig } from "../types/target";
 import { classifyPoint } from "./target-geometry";
@@ -21,6 +21,7 @@ export function validCounts(value: unknown): value is SessionSetup {
 export function isValidSetupDraft(value: unknown): value is SetupDraft {
   return validCounts(value) && isRecord(value) && value.schemaVersion === 2
     && typeof value.title === "string" && isValidDistance(value.distance)
+    && (value.mode === undefined || value.mode === "scoring" || value.mode === "practice")
     && validInputMethod(value.inputMethod);
 }
 
@@ -45,10 +46,9 @@ function emptyEnd(endNumber: number, arrowCount: number): ArrowEntry[] {
 export function createTargetSession(
   setup: SetupDraft,
   target: TargetConfig,
-  mode: SessionMode,
   passThreshold = DEFAULT_PASS_THRESHOLD,
 ): TargetSession {
-  const { endCount, arrowCount, ...metadata } = setup;
+  const { endCount, arrowCount, mode, ...metadata } = setup;
   const session = {
     ...metadata,
     sessionId: crypto.randomUUID(),

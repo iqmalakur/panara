@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AlertProps } from "@/components/Alert";
 import type {
-  ArrowEntry, ScoringInputMethod, SessionMode, SetupDraft, TargetSession,
+  ArrowEntry, ScoringInputMethod, SetupDraft, TargetSession,
 } from "@/types/target-session";
 import { getEndNote, type EndNoteSections, type NoteSections } from "@/lib/notes";
 import { db, type Practice } from "@/lib/db";
@@ -73,7 +73,7 @@ function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
     catch { setMessage(STORAGE_WARNING); }
   };
 
-  const prepareSession = (mode: SessionMode, inputMethod: ScoringInputMethod) => {
+  const prepareSession = (title: string, inputMethod: ScoringInputMethod) => {
     if (!isValidSetupDraft(setup)) return;
     let settings;
 
@@ -84,12 +84,12 @@ function useScoringSetup(setMessage: Dispatch<SetStateAction<string>>) {
     }
 
     setTarget(settings.target);
-    const threshold = mode === "scoring" ? readScoringPassThreshold() : undefined;
+    const threshold = setup.mode === "practice" ? undefined : readScoringPassThreshold();
     if (threshold) setPassThreshold(threshold);
     if (threshold?.type === "points" && threshold.value > getScoringMaxScore(setup, settings.target)) return;
 
     return {
-      session: createTargetSession({ ...setup, inputMethod }, settings.target, mode, threshold),
+      session: createTargetSession({ ...setup, title, inputMethod }, settings.target, threshold),
       settingsSaved: settings.saved,
     };
   };
@@ -184,7 +184,6 @@ export function useScoringSession() {
     const saved = commit(restored);
     setSetup((previous) => ({
       ...previous,
-      title: restored.title,
       distance: restored.distance,
       ...(restored.mode === "practice" ? {} : {
         endCount: restored.endCount, arrowCount: restored.arrowCount,
@@ -225,9 +224,9 @@ export function useScoringSession() {
     if (loaded.session) promptResume(loaded.session, loaded.converted);
   });
 
-  const start = (mode: SessionMode, inputMethod: ScoringInputMethod) => {
+  const start = (title: string, inputMethod: ScoringInputMethod) => {
     if (initial?.blocked || initial?.settingsError) return;
-    const prepared = prepareSession(mode, inputMethod);
+    const prepared = prepareSession(title, inputMethod);
     if (!prepared) return;
 
     completed.current = false;

@@ -10,6 +10,7 @@ import { formatPassThreshold, type PassThreshold } from "@/lib/scoring-settings"
 import { getScoringMaxScore, isValidSetupDraft } from "@/lib/target-session";
 import { TargetBoard } from "./TargetBoard";
 import { SetupOptionPicker } from "./SetupOptionPicker";
+import { SetupTargetPicker } from "./SetupTargetPicker";
 
 export interface SetupProps {
   setup: SetupDraft;
@@ -17,6 +18,7 @@ export interface SetupProps {
   passThreshold: PassThreshold;
   disabled: boolean;
   onEdit: (setup: SetupDraft) => void;
+  onTargetChange: (target: TargetConfig) => void;
   onStart: (title: string, inputMethod: ScoringInputMethod) => void;
 }
 
@@ -71,7 +73,7 @@ function ScoringSummary({ setup, passThreshold, maxScore, thresholdBlocked }:
   );
 }
 
-export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart }: SetupProps) {
+export function Setup({ setup, target, passThreshold, disabled, onEdit, onTargetChange, onStart }: SetupProps) {
   const mode = setup.mode ?? "scoring";
   const [title, setTitle] = useState("");
   const [inputMethod, setInputMethod] = useState(setup.inputMethod ?? "board");
@@ -87,10 +89,10 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
       className="scoring-setup"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!thresholdBlocked && isValidSetupDraft(setup)) onStart(title, inputMethod);
+        if (!disabled && !thresholdBlocked && isValidSetupDraft(setup)) onStart(title, inputMethod);
       }}
     >
-      <fieldset className="setup-layout" disabled={disabled}>
+      <div className="setup-layout">
         <section className="setup-target-summary" aria-label="Target aktif">
           <div className="setup-target">
             <div className="setup-target-thumbnail" aria-hidden="true">
@@ -99,7 +101,7 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
             <div>
               <h2>{target.name}</h2>
               <p>{target.rings.length} ring · Maks. {highest.toLocaleString("id-ID")} per panah</p>
-              <Link href="/setting?tab=target">Ubah target <span aria-hidden="true">→</span></Link>
+              <SetupTargetPicker target={target} onChange={onTargetChange} />
             </div>
           </div>
           {mode === "scoring" && (
@@ -107,12 +109,16 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
               setup={setup} passThreshold={passThreshold} maxScore={maxScore} thresholdBlocked={thresholdBlocked}
             />
           )}
-          <button className="scoring-primary scoring-start" type="submit" disabled={thresholdBlocked}>
+          <button
+            className="scoring-primary scoring-start"
+            type="submit"
+            disabled={disabled || thresholdBlocked}
+          >
             Mulai latihan <span aria-hidden="true">→</span>
           </button>
         </section>
 
-        <div className="setup-fields">
+        <fieldset className="setup-fields" disabled={disabled}>
           <SetupOptionPicker
             legend="Mode"
             options={[["scoring", "Scoring"], ["practice", "Latihan"]]}
@@ -167,8 +173,8 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onStart 
               onChange={(event) => setTitle(event.target.value)}
             />
           </label>
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
     </form>
   );
 }

@@ -2,12 +2,15 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AlertProps } from "@/components/Alert";
+import type { TargetConfig } from "@/types/target";
 import type {
   ArrowEntry, ScoringInputMethod, SetupDraft, TargetSession,
 } from "@/types/target-session";
 import { getEndNote, type EndNoteSections, type NoteSections } from "@/lib/notes";
 import { db, type Practice } from "@/lib/db";
-import { createTarget, prepareTargetSettings, readTargetSettings } from "@/lib/target-settings";
+import {
+  createTarget, prepareTargetSettings, readTargetSettings, writeTargetSettings,
+} from "@/lib/target-settings";
 import {
   advanceTargetSession, createTargetSession, finishEndCount, firstIncompleteEnd, getScoringMaxScore,
   isValidSetupDraft, scoreProjection,
@@ -224,6 +227,15 @@ export function useScoringSession() {
     if (loaded.session) promptResume(loaded.session, loaded.converted);
   });
 
+  const changeTarget = (next: TargetConfig) => {
+    writeTargetSettings(localStorage, next);
+    setTarget(next);
+    if (initial?.settingsError) {
+      setInitial({ ...initial, settingsError: false });
+      if (!initial.blocked) setMessage((current) => current === initial.message ? "" : current);
+    }
+  };
+
   const start = (title: string, inputMethod: ScoringInputMethod) => {
     if (initial?.blocked || initial?.settingsError) return;
     const prepared = prepareSession(title, inputMethod);
@@ -280,7 +292,7 @@ export function useScoringSession() {
   };
   return {
     ...dialogs, setDialog, initial, setup, target, passThreshold, session, result, message, cleanupFailed,
-    editSetup, start, updateEnd, updateEndNote, saveResultNote, clearDraft, discard,
+    editSetup, changeTarget, start, updateEnd, updateEndNote, saveResultNote, clearDraft, discard,
     requestFinish: () => {
       const current = getFinishSession();
       if (current) setDialog(finishConfirmation(current, finish));

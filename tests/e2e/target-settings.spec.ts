@@ -127,6 +127,76 @@ test("custom presets can be saved, copied, and updated independently of the acti
   await expect(score).toHaveValue("30");
 });
 
+test("setup applies a saved target preset directly and remembers it", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  const change = page.getByRole("button", { name: "Ubah target" });
+  const picker = page.getByRole("dialog", { name: "Pilih target" });
+  const activeTarget = page.getByRole("region", { name: "Target aktif" });
+
+  await change.press("Enter");
+  await expect(picker.getByRole("button", { name: "Tutup" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(change).toBeFocused();
+
+  await change.click();
+  await picker.getByRole("link", { name: "Tambah preset" }).click();
+  await expect(page.getByRole("tab", { name: "Target", selected: true })).toBeVisible();
+  const name = page.getByLabel("Nama preset", { exact: true });
+  const score = page.getByLabel("Skor ring 1", { exact: true });
+  const save = page.getByRole("button", { name: "Simpan sebagai preset baru" });
+  await name.fill("Target outdoor");
+  await score.fill("40");
+  await save.click();
+  await name.fill("Target indoor");
+  await score.fill("25");
+  await page.getByLabel("Warna ring 1", { exact: true }).fill("#187f77");
+  await save.click();
+  await page.goBack();
+
+  await change.click();
+  const indoor = picker.getByRole("button", { name: /Target indoor/ });
+  const preview = picker.getByRole("listitem").filter({ hasText: "Target indoor" })
+    .getByTestId("target-board");
+  await expect(picker.getByRole("button", { name: /Target outdoor/ })).toBeVisible();
+  await expect(preview).toBeVisible();
+  await expect(preview.locator('[data-ring-id="ring-1"]')).toHaveCSS("background-color", "rgb(24, 127, 119)");
+  await indoor.press("Enter");
+  await expect(picker).toBeHidden();
+  await expect(change).toBeFocused();
+  await expect(activeTarget).toContainText("Maks. 25 per panah");
+  await expect(activeTarget.getByText("500", { exact: true })).toBeVisible();
+  expect(await storedDraft(page)).toBeNull();
+
+  await page.reload();
+  await expect(activeTarget.getByRole("heading", { name: "Target indoor" })).toBeVisible();
+  await change.click();
+  await expect(indoor).toHaveAttribute("aria-current", "true");
+  await picker.getByRole("button", { name: "Tutup" }).click();
+  await page.getByRole("button", { name: "Mulai latihan" }).click();
+  expect((await storedDraft(page)).targetSnapshot.rings[0].score).toBe(25);
+});
+
+test("setup keeps the active target when saving a preset choice fails", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "targetSettings") throw new DOMException("Synthetic failure", "QuotaExceededError");
+      setItem.call(this, key, value);
+    };
+  });
+
+  await page.getByRole("button", { name: "Ubah target" }).click();
+  const picker = page.getByRole("dialog", { name: "Pilih target" });
+  await picker.getByRole("button", { name: /Ring 1–10/ }).click();
+
+  await expect(picker.getByRole("alert")).toContainText("Gagal menyimpan pilihan target");
+  await picker.getByRole("button", { name: "Tutup" }).click();
+  await expect(page.getByRole("region", { name: "Target aktif" })).toContainText("Maks. 6 per panah");
+});
+
 test("a scoring session keeps its pass threshold through resume and history", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/setting");

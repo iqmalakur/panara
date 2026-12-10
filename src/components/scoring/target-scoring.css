@@ -288,30 +288,48 @@ html:has(.practice-navigation) {
   min-width: 0;
 }
 
-.setup-target h2,
+.setup-target > div > h2,
 .setup-maximum h3 {
   font-size: 0.875rem;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
-.setup-target p,
+.setup-target > div > p,
 .setup-maximum p {
   color: var(--scorecard-muted);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
-.setup-target a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 4px;
+.scoring-main .setup-target-change {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
   color: var(--on-scorecard);
   font-size: 0.8125rem;
-  font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.scoring-main .setup-target-choice {
+  display: flex;
+  width: 100%;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline-start: 4.25rem;
+  text-align: start;
+}
+
+.scoring-main .setup-target-choice:hover {
+  background: var(--surface-muted);
+}
+
+.scoring-main .setup-target-choice[aria-current="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .setup-maximum {
@@ -344,7 +362,7 @@ html:has(.practice-navigation) {
   background: var(--on-scorecard);
 }
 
-.setup-target-summary :focus-visible {
+.setup-target-summary :focus-visible:not(dialog *) {
   outline-color: var(--accent);
 }
 

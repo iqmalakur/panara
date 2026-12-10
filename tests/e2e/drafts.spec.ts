@@ -129,17 +129,16 @@ test("new sessions keep setup preferences and start with an empty session name",
   await title.fill("Latihan sore");
   await scoring.press("ArrowRight");
   await expect(practice).toBeChecked();
-  await page.getByRole("link", { name: "Ubah target" }).click();
-  await page.getByRole("button", { name: "Ring 6–10", exact: true }).click();
-  await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).click();
-  await page.getByRole("banner").getByRole("link", { name: "Panara", exact: true }).click();
+  await page.getByRole("button", { name: "Ubah target" }).click();
+  await page.getByRole("dialog", { name: "Pilih target" }).getByRole("button", { name: /Ring 6–10/ }).click();
 
   await expect(practice).toBeChecked();
-  await expect(title).toHaveValue("");
+  await expect(title).toHaveValue("Latihan sore");
   await expect(distance).toHaveValue("18");
   await scoring.check();
   await page.reload();
   await expect(scoring).toBeChecked();
+  await expect(title).toHaveValue("");
   await title.fill("Sesi baru");
   await page.getByRole("button", { name: "Mulai latihan" }).click();
   await expect(page.getByRole("heading", { name: /Rambahan 1 dari/ })).toBeVisible();

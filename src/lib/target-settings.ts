@@ -73,6 +73,10 @@ export function readTargetSettings(storage: Pick<Storage, "getItem">): TargetCon
   return createTarget();
 }
 
+export function writeTargetSettings(storage: Pick<Storage, "setItem">, target: TargetConfig) {
+  storage.setItem(TARGET_SETTINGS_KEY, JSON.stringify(target));
+}
+
 export function prepareTargetSettings(storage: Pick<Storage, "getItem" | "setItem">, fallback: TargetConfig) {
   let saved: string | null;
   try { saved = storage.getItem(TARGET_SETTINGS_KEY); }
@@ -85,7 +89,7 @@ export function prepareTargetSettings(storage: Pick<Storage, "getItem" | "setIte
   }
 
   try {
-    storage.setItem(TARGET_SETTINGS_KEY, JSON.stringify(fallback));
+    writeTargetSettings(storage, fallback);
     return { target: fallback, saved: true };
   } catch { return { target: fallback, saved: false }; }
 }

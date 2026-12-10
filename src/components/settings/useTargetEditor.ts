@@ -8,7 +8,7 @@ import {
   createTarget,
   isValidTarget,
   readTargetSettings,
-  TARGET_SETTINGS_KEY,
+  writeTargetSettings,
 } from "@/lib/target-settings";
 import type { TargetConfig } from "@/types/target";
 
@@ -64,7 +64,7 @@ export function useTargetEditor() {
     if (!canUse) return;
 
     try {
-      localStorage.setItem(TARGET_SETTINGS_KEY, JSON.stringify(target));
+      writeTargetSettings(localStorage, target);
       setActiveTarget(target);
       setMessage("Target berhasil disimpan untuk latihan baru.");
     } catch {

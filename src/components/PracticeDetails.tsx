@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import type { Practice } from "@/lib/db";
 import { getTotalArrows } from "@/lib/score";
+import { arrowScoreColor, scoreInk } from "@/lib/score-color";
 import type { PassThreshold } from "@/lib/scoring-settings";
 import {
   endNoteSections, getEndNote, practiceNoteSections, type NoteSections, type PracticeNoteSections,
@@ -114,19 +115,27 @@ export function PracticeEnds({
               </div>
             )}
             <ol role="list" className="mt-4 grid grid-cols-4 gap-1.5 min-[420px]:grid-cols-6 sm:gap-2">
-              {scores.map((score, arrowIndex) => (
-                <li
-                  key={arrowIndex}
-                  className="flex flex-col items-center gap-1 rounded-xl bg-surface-muted px-1 py-2"
-                >
-                  <span className="text-center text-xs text-ink-muted">Panah {arrowIndex + 1}</span>
-                  <span className="max-w-full wrap-anywhere text-center text-sm
-                    font-bold text-ink tabular-nums sm:text-base"
+              {scores.map((score, arrowIndex) => {
+                const entry = practice.ends?.[endIndex]?.[arrowIndex];
+                const color = arrowScoreColor(practice.targetSnapshot?.rings, entry);
+                const scoreStyle = color ? { backgroundColor: color, color: scoreInk(color) } : undefined;
+
+                return (
+                  <li
+                    key={arrowIndex}
+                    className="flex flex-col items-center gap-1 rounded-xl bg-surface-muted px-1 py-2"
                   >
-                    {practice.ends?.[endIndex]?.[arrowIndex]?.status === "miss" ? "Miss" : score}
-                  </span>
-                </li>
-              ))}
+                    <span className="text-center text-xs text-ink-muted">Panah {arrowIndex + 1}</span>
+                    <span
+                      className="min-w-8 max-w-full rounded-md px-1.5 text-center text-sm
+                        font-bold wrap-anywhere text-ink tabular-nums sm:text-base"
+                      style={scoreStyle}
+                    >
+                      {entry?.status === "miss" ? "Miss" : score}
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           </article>
         );

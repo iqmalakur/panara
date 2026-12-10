@@ -11,6 +11,51 @@ async function emptySession(page: Page, arrowCount = 3, endCount = 1) {
   await resume(page);
 }
 
+test("result and history color arrow scores by the saved ring", async ({ page }) => {
+  const targetSnapshot = {
+    ...draft.targetSnapshot,
+    rings: [
+      { id: "ring-1", score: 6, color: "#fff0c0" },
+      { id: "ring-2", score: 6, color: "#27205a" },
+      { id: "ring-3", score: 2, color: "#ff9350" },
+    ],
+  };
+  const ends = [[
+    { id: "1:1", status: "hit", x: 0, y: 0, ringId: "ring-1", score: 6 },
+    { id: "1:2", status: "hit", x: 0.5, y: 0, ringId: "ring-2", score: 6 },
+    { id: "1:3", status: "miss", x: 1.2, y: 0 },
+    { id: "1:4", status: "legacy", score: 6 },
+    { id: "1:5", status: "legacy", score: 2 },
+  ]];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedDraft(page, { ...draft, arrowCount: ends[0].length, targetSnapshot, ends });
+  await resume(page);
+  await finish(page);
+
+  const details = page.getByRole("region", { name: "Rincian Rambahan" });
+  const scores = details.getByRole("listitem").locator("span:last-child");
+
+  async function expectScoreColors() {
+    await expect(scores).toHaveText(["6", "6", "Miss", "6", "2"]);
+    await expect(scores.nth(0)).toHaveCSS("background-color", "rgb(255, 240, 192)");
+    await expect(scores.nth(0)).toHaveCSS("color", "rgb(0, 0, 0)");
+    await expect(scores.nth(1)).toHaveCSS("background-color", "rgb(39, 32, 90)");
+    await expect(scores.nth(1)).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(scores.nth(2)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(scores.nth(3)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(scores.nth(4)).toHaveCSS("background-color", "rgb(255, 147, 80)");
+  }
+
+  await expectScoreColors();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Ganti tema terang/gelap" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/history?id=1");
+
+  await expectScoreColors();
+});
+
 test.describe("short phone scoring", () => {
   test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
 

@@ -51,6 +51,9 @@ test("legacy history preserves and clears notes without changing the saved score
   await storePractice(page, legacy);
   await page.goto("/history?id=1");
 
+  await expect(page.getByRole("term").filter({ hasText: "Pilihan skor target" })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: /^3, 6$/ })).toBeVisible();
+
   const end = page.getByRole("article").filter({ hasText: "Rambahan 1" });
   await expect(end.getByRole("term")).toHaveText("Catatan tambahan");
   await expect(end.getByRole("definition")).toHaveText(legacyEndText);

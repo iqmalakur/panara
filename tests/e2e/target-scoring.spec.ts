@@ -34,6 +34,8 @@ test("result and history color arrow scores by the saved ring", async ({ page })
 
   const details = page.getByRole("region", { name: "Rincian Rambahan" });
   const scores = details.getByRole("listitem").locator("span:last-child");
+  const targetOptions = page.getByText("Pilihan skor target", { exact: true });
+  const targetDescription = "Skor pada ring target adalah 6, 6, 2.";
 
   async function expectScoreColors() {
     await expect(scores).toHaveText(["6", "6", "Miss", "6", "2"]);
@@ -47,6 +49,8 @@ test("result and history color arrow scores by the saved ring", async ({ page })
   }
 
   await expectScoreColors();
+  await expect(details).toHaveAccessibleDescription(targetDescription);
+  await expect(targetOptions).toHaveCount(0);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: "Ganti tema terang/gelap" }).click();
@@ -54,6 +58,8 @@ test("result and history color arrow scores by the saved ring", async ({ page })
   await page.goto("/history?id=1");
 
   await expectScoreColors();
+  await expect(details).toHaveAccessibleDescription(targetDescription);
+  await expect(targetOptions).toHaveCount(0);
 });
 
 test.describe("short phone scoring", () => {

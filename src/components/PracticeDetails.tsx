@@ -69,15 +69,22 @@ export function PracticeEnds({
   const surface = useRef<HTMLElement>(null);
   const arrowModelsEnabled = useArrowModelsEnabled();
   const maxArrowScore = Math.max(0, ...practice.targetScores);
+  const hasTargetBoard = Boolean(practice.targetSnapshot && practice.ends);
 
   return (
     <section
       ref={surface}
       aria-labelledby="ends-heading"
+      aria-describedby={hasTargetBoard ? "ends-target-scores" : undefined}
       className="relative flex flex-col gap-3 sm:gap-4"
       data-arrow-display={arrowModelsEnabled === false ? "dots" : undefined}
     >
       <h2 id="ends-heading" className="text-xl font-bold tracking-tight text-ink">Rincian Rambahan</h2>
+      {hasTargetBoard && (
+        <p id="ends-target-scores" hidden>
+          Skor pada ring target adalah {practice.targetScores.join(", ")}.
+        </p>
+      )}
       {practice.schemaVersion !== 2 && (
         <p className="rounded-xl bg-surface-muted p-3 text-sm text-ink-muted">
           Panah yang tidak diisi dianggap meleset dan bernilai 0.
@@ -171,10 +178,14 @@ export function PracticeInfo({ practice }: { practice: Practice }) {
           <dt className="text-ink-muted">Total panah</dt>
           <dd className="mt-1 font-semibold text-ink">{getTotalArrows(practice)}</dd>
         </div>
-        <div className="col-span-full border-t border-line pt-3">
-          <dt className="text-ink-muted">Pilihan skor target</dt>
-          <dd className="mt-1 font-semibold text-ink">{practice.targetScores.join(", ") || "Tidak tercatat"}</dd>
-        </div>
+        {practice.schemaVersion !== 2 && (
+          <div className="col-span-full border-t border-line pt-3">
+            <dt className="text-ink-muted">Pilihan skor target</dt>
+            <dd className="mt-1 font-semibold text-ink">
+              {practice.targetScores.join(", ") || "Tidak tercatat"}
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ArrowIcon } from "@/components/icons/ArrowIcon";
 import { StoredPractice } from "@/components/StoredPractice";
 import { ShareEditor } from "./ShareEditor";
 
@@ -13,7 +14,8 @@ export function SharePractice() {
       className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold
         text-primary hover:bg-primary-soft focus-visible:outline-2"
     >
-      <span aria-hidden>←</span> Kembali ke Riwayat
+      <ArrowIcon direction="left" className="size-4 shrink-0" />
+      Kembali ke Riwayat
     </Link>
   );
 
@@ -26,7 +28,8 @@ export function SharePractice() {
             className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm
               font-semibold text-primary hover:bg-primary-soft focus-visible:outline-2"
           >
-            <span aria-hidden>←</span> Kembali ke hasil latihan
+            <ArrowIcon direction="left" className="size-4 shrink-0" />
+            Kembali ke hasil latihan
           </Link>
           <ShareEditor practice={practice} />
         </main>

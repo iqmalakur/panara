@@ -9,6 +9,8 @@ import { calculateHistoryScore, getActiveCoachDecision } from "@/lib/history-res
 import { getPassStatus, getTotalArrows } from "@/lib/score";
 import { getPracticeTitle } from "@/lib/practice-title";
 import { Alert } from "@/components/Alert";
+import { ChevronIcon } from "@/components/icons/ChevronIcon";
+import { TrashIcon } from "@/components/icons/TrashIcon";
 import { StatusCard } from "@/components/StatusCard";
 import { PracticeDate } from "./PracticeDate";
 import { HistoryDetail } from "./HistoryDetail";
@@ -69,7 +71,7 @@ function HistoryRow({
               </p>
             )}
           </div>
-          <span aria-hidden="true" className="hidden text-xl text-ink-muted min-[360px]:inline">›</span>
+          <ChevronIcon className="hidden size-3.5 shrink-0 text-ink-muted min-[360px]:block" />
         </div>
       </Link>
 
@@ -81,18 +83,7 @@ function HistoryRow({
           text-ink-muted hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40
           dark:hover:text-red-300 sm:mr-2"
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="size-4.5"
-        >
-          <path d="M3 6h18M9 6V3h6v3m4 0-1 14H6L5 6m5 4v6m4-6v6" />
-        </svg>
+        <TrashIcon className="size-4.5" />
       </button>
     </li>
   );

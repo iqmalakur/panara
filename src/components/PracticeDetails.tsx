@@ -11,6 +11,7 @@ import {
 } from "@/lib/notes";
 import { useArrowModelsEnabled } from "@/lib/arrow-display-settings";
 import { HistoryTargetArrows } from "@/components/history/HistoryTargetArrows";
+import { ArrowIcon } from "@/components/icons/ArrowIcon";
 import { NoteEditor } from "@/components/NoteEditor";
 import { Result } from "@/components/scoring/Result";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
@@ -219,7 +220,8 @@ export function PracticeResult({
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-soft px-4
               text-sm font-semibold text-primary hover:underline focus-visible:outline-2"
           >
-            Bagikan Hasil <span aria-hidden>↗</span>
+            Bagikan Hasil
+            <ArrowIcon direction="up-right" className="size-4 shrink-0" />
           </Link>
         )}
       </div>

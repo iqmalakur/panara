@@ -1,5 +1,7 @@
 "use client";
 
+import { PlusIcon } from "@/components/icons/PlusIcon";
+import { XIcon } from "@/components/icons/XIcon";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 import {
   createTarget, MAX_RING_SCORE, MAX_TARGET_NAME_LENGTH, TARGET_PRESETS,
@@ -33,10 +35,13 @@ function RingEditor({ rings, onEdit, onRemove }: RingEditorProps) {
             />
           </label>
           <button
+            className="grid place-items-center"
             type="button" aria-label={`Hapus ring ${index + 1}`}
             disabled={rings.length <= 1}
             onClick={() => onRemove(ring.id)}
-          >×</button>
+          >
+            <XIcon className="size-5" />
+          </button>
         </li>
       ))}
     </ol>
@@ -96,10 +101,14 @@ export function TargetSettings() {
                 <p>Dari pusat ke luar, skor minimal 1.</p>
               </div>
               <button
+                className="inline-flex items-center gap-1"
                 type="button"
                 disabled={target.rings.length >= 10 || !editor.loaded}
                 onClick={addRing}
-              ><span aria-hidden="true">+ </span>Tambah ring</button>
+              >
+                <PlusIcon className="size-5 shrink-0" />
+                Tambah ring
+              </button>
             </div>
             <RingEditor rings={target.rings} onEdit={updateRing} onRemove={removeRing} />
             <div className="scoring-actions">

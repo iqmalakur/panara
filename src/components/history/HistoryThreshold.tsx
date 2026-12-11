@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
+import { ArrowIcon } from "@/components/icons/ArrowIcon";
 import { db, HistoryResultConflict, type PracticeHistory } from "@/lib/db";
 import {
   getActiveCoachDecision, getHistoryRevisions, sameHistoryRevisions, type HistoryResultRevisions,
@@ -24,7 +25,8 @@ function CorrectionHistory({ corrections }: { corrections: ThresholdCorrection[]
         <li key={revision} className="grid gap-1 py-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className="font-semibold tabular-nums">
-              {formatPassThreshold(previous)} <span aria-hidden="true">→</span>
+              {formatPassThreshold(previous)}{" "}
+              <ArrowIcon className="inline-block size-[1em] align-middle" />
               <span className="sr-only"> menjadi</span> {formatPassThreshold(next)}
             </p>
             <span className="text-xs text-ink-muted"><PracticeDate date={createdAt} /></span>

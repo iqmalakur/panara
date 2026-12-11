@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { PlusIcon } from "@/components/icons/PlusIcon";
+import { XIcon } from "@/components/icons/XIcon";
 import type { ArrowEntry } from "@/types/target-session";
 import { entryLabel } from "@/lib/target-session";
 
@@ -79,19 +81,23 @@ export function ArrowDock({
             <div key={entry.id} className="arrow-slot-wrap">
               {slot}
               <button
-                type="button" className="delete-arrow-slot"
+                type="button" className="delete-arrow-slot grid place-items-center"
                 aria-label={`Hapus panah ${index + 1}`}
                 disabled={disabled || entries.length === 1}
                 onClick={() => onDeleteSlot(index)}
-              >×</button>
+              >
+                <XIcon className="size-5" />
+              </button>
             </div>
           ) : slot;
         })}
         {onAddSlot && (
           <button
-            ref={addButton} type="button" className="arrow-slot add-arrow-slot"
+            ref={addButton} type="button" className="arrow-slot add-arrow-slot grid place-items-center"
             disabled={disabled} aria-label="Tambah panah" onClick={onAddSlot}
-          >+</button>
+          >
+            <PlusIcon className="size-6" />
+          </button>
         )}
       </div>
     </section>

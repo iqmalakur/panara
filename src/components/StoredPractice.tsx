@@ -66,9 +66,7 @@ export function StoredPractice({ id, back, children }: StoredPracticeProps) {
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
         {back}
-        <div role="status" aria-live="polite">
-          <LoadingScreen />
-        </div>
+        <LoadingScreen />
       </main>
     );
   }

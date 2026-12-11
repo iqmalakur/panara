@@ -240,13 +240,10 @@
   border-color: var(--scorecard-muted);
   color: var(--on-scorecard);
   background: var(--scorecard);
-  font-size: 1.25rem;
-  line-height: 1;
 }
 
 .scoring-main .add-arrow-slot {
   border: 2px dotted var(--scorecard-muted);
-  font-size: 1.75rem;
 }
 
 .arrow-dock :focus-visible {
@@ -311,27 +308,9 @@
   left: 50%;
   width: 25px;
   height: 25px;
-  border: 2px solid #172c23;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #fff;
+  overflow: visible;
   pointer-events: none;
   transform: translate(-50%, -50%);
-}
-
-.aim-reticle::after,
-.aim-reticle::before {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 13px;
-  height: 1px;
-  background: #172c23;
-  content: "";
-  transform: translate(-50%, -50%);
-}
-
-.aim-reticle::before {
-  transform: translate(-50%, -50%) rotate(90deg);
 }
 
 .aim-loupe {

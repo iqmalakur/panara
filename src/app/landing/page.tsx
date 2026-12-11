@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowIcon } from "@/components/icons/ArrowIcon";
 import { SITE_ORIGIN } from "@/lib/site-origin";
 import styles from "./landing.module.css";
 
@@ -49,7 +50,8 @@ export default function LandingPage() {
 function StartPracticeLink() {
   return (
     <Link href="/" className={styles.startLink} prefetch={false}>
-      Mulai latihan <span aria-hidden="true">→</span>
+      Mulai latihan
+      <ArrowIcon className="size-4.5 shrink-0" />
     </Link>
   );
 }

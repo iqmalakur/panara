@@ -2,6 +2,7 @@
 
 import { getPracticeTitle } from "@/lib/practice-title";
 import { getActiveCoachDecision } from "@/lib/history-result";
+import { ArrowIcon } from "@/components/icons/ArrowIcon";
 import { StoredPractice } from "@/components/StoredPractice";
 import { PracticeEnds, PracticeInfo, PracticeResult } from "@/components/PracticeDetails";
 import { HistorySessionTabs } from "./HistorySessionTabs";
@@ -16,7 +17,8 @@ function HistoryBackButton({ onBack }: { onBack: () => void }) {
         text-primary-dark hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-4
         focus-visible:outline-primary dark:text-primary cursor-pointer"
     >
-      <span aria-hidden>←</span> Kembali ke Riwayat
+      <ArrowIcon direction="left" className="size-4 shrink-0" />
+      Kembali ke Riwayat
     </button>
   );
 }

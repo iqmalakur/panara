@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ArrowIcon } from "@/components/icons/ArrowIcon";
+import { MinusIcon } from "@/components/icons/MinusIcon";
+import { PlusIcon } from "@/components/icons/PlusIcon";
 import type { ScoringInputMethod, SetupDraft } from "@/types/target-session";
 import type { TargetConfig } from "@/types/target";
 import { getPracticeTitle } from "@/lib/practice-title";
@@ -33,14 +36,20 @@ function SetupCounts({ setup, onEdit }: Pick<SetupProps, "setup" | "onEdit">) {
           <span>{heading}</span>
           <div className="setup-stepper">
             <button
+              className="grid place-items-center"
               type="button" aria-label={`Kurangi ${label}`} disabled={setup[key] <= 1}
               onClick={() => onEdit({ ...setup, [key]: setup[key] - 1 })}
-            >−</button>
+            >
+              <MinusIcon className="size-5" />
+            </button>
             <output aria-label={heading}>{setup[key]}</output>
             <button
+              className="grid place-items-center"
               type="button" aria-label={`Tambah ${label}`} disabled={setup[key] >= max}
               onClick={() => onEdit({ ...setup, [key]: setup[key] + 1 })}
-            >+</button>
+            >
+              <PlusIcon className="size-5" />
+            </button>
           </div>
         </div>
       ))}
@@ -114,7 +123,8 @@ export function Setup({ setup, target, passThreshold, disabled, onEdit, onTarget
             type="submit"
             disabled={disabled || thresholdBlocked}
           >
-            Mulai latihan <span aria-hidden="true">→</span>
+            Mulai latihan
+            <ArrowIcon className="size-4.5 shrink-0" />
           </button>
         </section>
 

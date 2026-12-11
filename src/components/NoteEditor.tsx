@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { NoteIcon } from "@/components/icons/NoteIcon";
 import {
   endNoteSections, hasNoteText, practiceNoteSections, type NoteSections,
 } from "@/lib/notes";
@@ -25,27 +26,6 @@ function isBackdropEvent(event: MouseEvent<HTMLDialogElement>) {
   const { left, right, top, bottom } = dialog.getBoundingClientRect();
   const { clientX, clientY } = event;
   return clientX < left || clientX > right || clientY < top || clientY > bottom;
-}
-
-function NoteIcon({ hasNote }: { hasNote: boolean }) {
-  return (
-    <svg
-      className="size-6"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <g transform={hasNote ? "translate(3 0)" : undefined}>
-        <path d="M5 3h6l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-        <path d="M11 3v4h4M6.5 11h5M6.5 15h5" />
-      </g>
-      {!hasNote && <path d="M19 13v6m-3-3h6" data-testid="end-note-plus" />}
-    </svg>
-  );
 }
 
 function focusNoteInput(input: HTMLTextAreaElement | null) {
@@ -200,7 +180,7 @@ export function NoteEditor({
           dialogRef.current?.showModal();
         }}
       >
-        <NoteIcon hasNote={hasNote} />
+        <NoteIcon variant={hasNote ? "plain" : "add"} className="size-6" />
         {endNumber === undefined && (hasNote ? "Edit catatan" : title)}
       </button>
 

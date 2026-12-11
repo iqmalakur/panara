@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { ReticleIcon } from "@/components/icons/ReticleIcon";
 import type { TargetConfig } from "@/types/target";
 import type { ArrowEntry } from "@/types/target-session";
 import type { AimState } from "@/lib/target-interaction";
@@ -40,12 +41,12 @@ export function AimOverlay({ aim, target, entries, box }: AimOverlayProps) {
 
   return (
     <>
-      <span className="aim-reticle" data-testid="aim-reticle" style={pointPercent(target, aim.point)} />
+      <ReticleIcon className="aim-reticle" data-testid="aim-reticle" style={pointPercent(target, aim.point)} />
       <div ref={loupe} className="aim-loupe" data-testid="aim-magnifier" aria-hidden="true">
         <div ref={content} className="aim-loupe-content">
           <TargetBoard target={target} entries={entries} />
         </div>
-        <span className="aim-reticle" />
+        <ReticleIcon className="aim-reticle" />
       </div>
     </>
   );

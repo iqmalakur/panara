@@ -17,6 +17,10 @@ Use the locally bundled Inter font and the semantic theme tokens in [globals.css
 
 Use the surrounding screen's spacing, typography, and button hierarchy. Keep visible UI copy in Indonesian. Follow the product's [terminology](PRD.md#terms-used-in-the-app) and preserve exact labels where they help users find a feature.
 
+Use SVG components from [the shared icon directory](../src/components/icons) for all UI icons. Reuse an existing component for the same shape and use a prop for variants such as direction. When adding an icon with a new shape, create a dedicated SVG component in that directory and import it where needed. Favicons, app logos, and related brand assets use their own asset files.
+
+Use `currentColor` by default so icons inherit the surrounding text color. Give a control an accessible name when its only visible content is an icon.
+
 ## Reuse before creating
 
 Search for a shared component and for matching markup or styling in the closest feature. First reuse the established solution. Use a focused prop or named variant for a small difference, with the current behavior as the default. Extract shared markup and interaction when a second equivalent use makes the common interface clear. If those uses stayed inline, extract the component as part of adding a third equivalent use and migrate the matching callers. Distinct interactions can keep distinct components.
@@ -28,5 +32,5 @@ Search for a shared component and for matching markup or styling in the closest 
 | Tabs | Follow the keyboard and selected-state behavior in [SettingsTabs](../src/components/settings/SettingsTabs.tsx) or [HistorySessionTabs](../src/components/history/HistorySessionTabs.tsx). |
 | Confirm or discard an action | Use [Alert](../src/components/Alert.tsx). It presents a bottom sheet on narrow screens and a centered dialog on wider screens, restores focus, and supports pending actions. |
 | Notes and result details | Use [NoteEditor](../src/components/NoteEditor.tsx) and the shared summaries and end details in [PracticeDetails.tsx](../src/components/PracticeDetails.tsx). |
-| Loading, empty, or recoverable error | Start from [LoadingScreen](../src/components/LoadingScreen.tsx) and [StatusCard](../src/components/StatusCard.tsx). Use the task's existing retry path. |
-| Navigation or target display | Reuse the shell in [layout components](../src/components/layout) and visual target in [TargetBoard](../src/components/scoring/TargetBoard.tsx). [End](../src/components/scoring/End.tsx) is the reference for an interactive scoring board. |
+| Loading, empty, or recoverable error | Use [LoadingScreen](../src/components/LoadingScreen.tsx) for route and session loading. It uses the shared [SpinnerIcon](../src/components/icons/SpinnerIcon.tsx). Use [StatusCard](../src/components/StatusCard.tsx) for empty and recoverable error states and follow the task's existing retry path. |
+| Navigation or target display | Reuse the shell in [layout components](../src/components/layout) and visual target in [TargetBoard](../src/components/scoring/TargetBoard.tsx). [End](../src/components/scoring/End.tsx) is the reference for an interactive scoring board. The board and magnifier share [ReticleIcon](../src/components/icons/ReticleIcon.tsx). |

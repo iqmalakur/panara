@@ -69,10 +69,6 @@
   text-decoration: none;
 }
 
-.startLink span {
-  font-size: 1.15em;
-}
-
 .startLink:hover {
   background-color: var(--primary-dark);
 }

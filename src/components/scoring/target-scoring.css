@@ -261,7 +261,6 @@ html:has(.practice-navigation) {
 .setup-stepper button {
   padding: 0;
   background: var(--surface-muted);
-  font-size: 1.25rem;
 }
 
 .setup-target-summary,
@@ -569,7 +568,6 @@ html:has(.practice-navigation) {
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-size: 1.25rem;
   cursor: pointer;
 }
 

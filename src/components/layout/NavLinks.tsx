@@ -9,17 +9,17 @@ export const NavLinks = () => {
 
   return (
     <>
-      {navItem.map((item) => {
-        const isCurrentPage = pathname === item.url;
+      {navItem.map(({ label, url, icon: NavIcon }) => {
+        const isCurrentPage = pathname === url;
         const current = isCurrentPage ? "page" : "location";
         const isActive =
           isCurrentPage ||
-          (item.url !== "/" && pathname.startsWith(`${item.url}/`));
+          (url !== "/" && pathname.startsWith(`${url}/`));
 
         return (
           <ScoringNavigationLink
-            key={item.url}
-            href={item.url}
+            key={url}
+            href={url}
             aria-current={isActive ? current : undefined}
             className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl p-1
               text-xs whitespace-nowrap transition-colors focus-visible:outline-2
@@ -35,20 +35,9 @@ export const NavLinks = () => {
                 isActive ? "bg-primary-soft" : ""
               }`}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.75}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="size-5"
-                aria-hidden="true"
-              >
-                <path d={item.iconPath} />
-              </svg>
+              <NavIcon className="size-5" />
             </span>
-            {item.label}
+            {label}
           </ScoringNavigationLink>
         );
       })}

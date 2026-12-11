@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TargetIcon } from "@/components/icons/TargetIcon";
 
 interface StatusCardProps {
   title: string;
@@ -19,14 +20,7 @@ export const StatusCard = ({
       className="flex w-full flex-col items-center gap-4 rounded-2xl border border-line
         bg-surface px-5 py-10 text-center sm:px-10 sm:py-14"
     >
-      <span
-        aria-hidden="true"
-        className="grid size-13 place-items-center rounded-full border border-primary/25 bg-primary-soft"
-      >
-        <span className="grid size-8 place-items-center rounded-full border border-primary/50">
-          <span className="size-3 rounded-full bg-primary" />
-        </span>
-      </span>
+      <TargetIcon variant="badge" className="size-13 text-primary" />
       <div className="space-y-2">
         <Heading className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
           {title}

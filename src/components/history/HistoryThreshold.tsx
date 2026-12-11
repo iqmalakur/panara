@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { ArrowIcon } from "@/components/icons/ArrowIcon";
+import { Select } from "@/components/Select";
 import { db, HistoryResultConflict, type PracticeHistory } from "@/lib/db";
 import {
   getActiveCoachDecision, getHistoryRevisions, sameHistoryRevisions, type HistoryResultRevisions,
@@ -120,15 +121,17 @@ function CorrectionEditor({ id, practice, threshold, revisions, onClose }: {
         <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
           <label className="scoring-field">
             Jenis batas lulus
-            <span className="scoring-select">
-              <select ref={focusThresholdType} value={next.type} onChange={(event) => {
+            <Select
+              ref={focusThresholdType}
+              value={next.type}
+              onChange={(event) => {
                 const type = event.target.value === "points" ? "points" : "percentage";
                 setNext({ type, value: Number.NaN });
-              }}>
-                <option value="percentage">Persentase</option>
-                <option value="points">Poin tetap</option>
-              </select>
-            </span>
+              }}
+            >
+              <option value="percentage">Persentase</option>
+              <option value="points">Poin tetap</option>
+            </Select>
           </label>
           <div className="scoring-field">
             <label htmlFor={`${id}-value`}>

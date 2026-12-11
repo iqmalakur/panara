@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Select } from "@/components/Select";
 import {
   DEFAULT_PASS_THRESHOLD,
   isValidPassThreshold,
@@ -52,18 +53,16 @@ export function ScoringSettings() {
         <div className="flex flex-wrap items-end gap-2">
           <label className="scoring-field">
             Jenis batas lulus
-            <span className="scoring-select">
-              <select
-                value={type}
-                disabled={threshold === undefined}
-                onChange={(event) => edit({
-                  type: event.target.value === "points" ? "points" : "percentage", value,
-                })}
-              >
-                <option value="percentage">Persentase</option>
-                <option value="points">Poin tetap</option>
-              </select>
-            </span>
+            <Select
+              value={type}
+              disabled={threshold === undefined}
+              onChange={(event) => edit({
+                type: event.target.value === "points" ? "points" : "percentage", value,
+              })}
+            >
+              <option value="percentage">Persentase</option>
+              <option value="points">Poin tetap</option>
+            </Select>
           </label>
           <label className="scoring-field w-36">
             {type === "points" ? "Batas lulus (poin)" : "Batas lulus (%)"}

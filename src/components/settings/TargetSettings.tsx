@@ -3,6 +3,7 @@
 import { PlusIcon } from "@/components/icons/PlusIcon";
 import { XIcon } from "@/components/icons/XIcon";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
+import { Select } from "@/components/Select";
 import {
   createTarget, MAX_RING_SCORE, MAX_TARGET_NAME_LENGTH, TARGET_PRESETS,
 } from "@/lib/target-settings";
@@ -149,15 +150,13 @@ function TargetChoices({ editor }: EditorProps) {
       {presets.length > 0 && (
         <label className="scoring-field target-saved-presets">
           Preset tersimpan
-          <span className="target-preset-select">
-            <select
-              value={editor.selected?.id ?? ""}
-              onChange={(event) => editor.selectPreset(event.target.value)}
-            >
-              <option value="" disabled>Pilih preset</option>
-              {presets.map(({ id, target }) => <option key={id} value={id}>{target.name}</option>)}
-            </select>
-          </span>
+          <Select
+            value={editor.selected?.id ?? ""}
+            onChange={(event) => editor.selectPreset(event.target.value)}
+          >
+            <option value="" disabled>Pilih preset</option>
+            {presets.map(({ id, target }) => <option key={id} value={id}>{target.name}</option>)}
+          </Select>
         </label>
       )}
     </>

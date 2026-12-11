@@ -68,40 +68,6 @@ body {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-.scoring-select {
-  display: grid;
-  min-width: 0;
-}
-
-.scoring-select > select {
-  grid-area: 1 / 1;
-  appearance: none;
-}
-
-.scoring-select::after {
-  content: "";
-  grid-area: 1 / 1;
-  place-self: center end;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-inline-end: 0.875rem;
-  margin-block-end: 0.25rem;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-  pointer-events: none;
-}
-
-@media (forced-colors: active) {
-  .scoring-select > select {
-    appearance: auto;
-  }
-
-  .scoring-select::after {
-    content: none;
-  }
-}
-
 @media (width >= 48rem) {
   :root {
     --tab-bar-height: 0px;

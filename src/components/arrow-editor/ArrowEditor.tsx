@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import styles from "@/app/arrow-editor/editor.module.css";
 import { Alert } from "@/components/Alert";
+import { Select } from "@/components/Select";
 import {
   FLETCHING_COLORS, FLETCHINGS, NOCK_COLORS, NOCKS, PETUNG_STYLE, POINT_FINISHES, POINTS, SHAFTS,
   type ArrowStyle,
@@ -21,11 +22,9 @@ function StyleSelect<Value extends string>({ label, options, value, onChange }: 
   return (
     <label className={styles.selectField}>
       <span>{label}</span>
-      <span className="scoring-select">
-        <select value={value} onChange={(event) => onChange(event.target.value as Value)}>
-          {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </span>
+      <Select value={value} onChange={(event) => onChange(event.target.value as Value)}>
+        {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </Select>
     </label>
   );
 }

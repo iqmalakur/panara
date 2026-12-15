@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef, useState } from "react";
+import { Alert } from "@/components/Alert";
 import { PlusIcon } from "@/components/icons/PlusIcon";
 import { XIcon } from "@/components/icons/XIcon";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
@@ -132,11 +134,16 @@ export function TargetSettings() {
 type EditorProps = { editor: ReturnType<typeof useTargetEditor> };
 
 function TargetChoices({ editor }: EditorProps) {
-  const presets = [...editor.presets].sort((left, right) => left.target.name.localeCompare(right.target.name, "id"));
+  const { selected } = editor;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [deleteState, setDeleteState] = useState<"confirm" | "error" | null>(null);
+  const presets = [...editor.presets].sort(
+    (left, right) => left.target.name.localeCompare(right.target.name, "id"),
+  );
 
   return (
     <>
-      <h3>Pilihan target</h3>
+      <h3 ref={headingRef} tabIndex={-1}>Pilihan target</h3>
       <div className="target-presets" role="group" aria-label="Pilihan target">
         {TARGET_PRESETS.map((preset) => (
           <button
@@ -148,17 +155,46 @@ function TargetChoices({ editor }: EditorProps) {
         ))}
       </div>
       {presets.length > 0 && (
-        <label className="scoring-field target-saved-presets">
-          Preset tersimpan
-          <Select
-            value={editor.selected?.id ?? ""}
-            onChange={(event) => editor.selectPreset(event.target.value)}
-          >
-            <option value="" disabled>Pilih preset</option>
-            {presets.map(({ id, target }) => <option key={id} value={id}>{target.name}</option>)}
-          </Select>
-        </label>
+        <div className="target-saved-presets flex items-end gap-2">
+          <label className="scoring-field flex-1">
+            Preset tersimpan
+            <Select
+              value={selected?.id ?? ""}
+              onChange={(event) => editor.selectPreset(event.target.value)}
+            >
+              <option value="" disabled>Pilih preset</option>
+              {presets.map(({ id, target }) => (
+                <option key={id} value={id}>{target.name}</option>
+              ))}
+            </Select>
+          </label>
+          {selected && (
+            <button
+              className="shrink-0 text-red-700 dark:text-red-300"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setDeleteState("confirm");
+              }}
+            >
+              Hapus preset
+            </button>
+          )}
+        </div>
       )}
+      <Alert
+        show={Boolean(selected && deleteState)}
+        type="danger"
+        title="Hapus preset target?"
+        message={deleteState === "error"
+          ? "Preset belum berhasil dihapus. Silakan coba lagi."
+          : selected && `Preset “${selected.target.name}” akan dihapus dari daftar pilihan target.`}
+        confirmText={deleteState === "error" ? "Coba lagi" : "Ya, hapus"}
+        fallbackFocusRef={headingRef}
+        onCancel={() => setDeleteState(null)}
+        onConfirm={() => setDeleteState(editor.deletePreset() ? null : "error")}
+      />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   readSavedTargetPresets,
+  removeTargetPreset,
   writeTargetPreset,
   type SavedTargetPreset,
 } from "@/lib/target-presets";
@@ -72,13 +73,23 @@ export function useTargetEditor() {
     }
   }
 
+  function clearDeletedPreset(id: string) {
+    setPresets((current) => current.filter((entry) => entry.id !== id));
+    setSelectedId("");
+  }
+
   function savePreset(id?: string) {
     const namedTarget = { ...target, name: presetName.trim() };
     if (!canSavePreset || !isValidTarget(namedTarget)) return;
 
     try {
       const preset = { id: id ?? crypto.randomUUID(), target: namedTarget };
-      writeTargetPreset(localStorage, preset);
+      if (!writeTargetPreset(localStorage, preset, { updateExisting: id !== undefined })) {
+        clearDeletedPreset(preset.id);
+        setMessage("Preset sudah dihapus. Kamu bisa menyimpan perubahan sebagai preset baru.");
+        return;
+      }
+
       setPresets((current) => [...current.filter((entry) => entry.id !== preset.id), preset]);
       loadTarget(preset.target, preset.id);
       setMessage(id ? "Preset berhasil diperbarui." : "Preset baru berhasil disimpan.");
@@ -87,9 +98,23 @@ export function useTargetEditor() {
     }
   }
 
+  function deletePreset() {
+    if (!selected) return false;
+
+    try {
+      removeTargetPreset(localStorage, selected.id);
+    } catch {
+      return false;
+    }
+
+    clearDeletedPreset(selected.id);
+    setMessage("Preset berhasil dihapus.");
+    return true;
+  }
+
   return {
     target, setTarget, presets, selected, presetName, setPresetName, message,
     setMessage, loaded, canUse, canSavePreset, loadTarget, selectPreset,
-    reset, useForPractice, savePreset,
+    reset, useForPractice, savePreset, deletePreset,
   };
 }

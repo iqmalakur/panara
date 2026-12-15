@@ -197,6 +197,103 @@ test("setup keeps the active target when saving a preset choice fails", async ({
   await expect(page.getByRole("region", { name: "Target aktif" })).toContainText("Maks. 6 per panah");
 });
 
+test.describe("removing a saved target preset on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [width, height, theme] of [[320, 568, "light"], [390, 844, "dark"]] as const) {
+    test(`preserves the active target at ${width} × ${height} in ${theme} mode`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto("/setting?tab=target");
+
+      const presets = page.getByRole("combobox", { name: "Preset tersimpan" });
+      const name = page.getByLabel("Nama preset", { exact: true });
+      const score = page.getByLabel("Skor ring 1", { exact: true });
+      const save = page.getByRole("button", { name: "Simpan sebagai preset baru" });
+      const remove = page.getByRole("button", { name: "Hapus preset", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Hapus preset target?" });
+
+      await name.fill("Target indoor");
+      await score.fill("25");
+      await save.tap();
+      await page.getByRole("button", { name: "Pakai untuk latihan", exact: true }).tap();
+      await name.fill("Target outdoor");
+      await save.tap();
+
+      await presets.selectOption({ label: "Target indoor" });
+      await score.fill("30");
+      await remove.tap();
+      await expect(dialog).toContainText("Target indoor");
+      await dialog.getByRole("button", { name: "Batal", exact: true }).tap();
+      await expect(dialog).toBeHidden();
+      await expect(remove).toBeFocused();
+      await expect(score).toHaveValue("30");
+
+      await remove.tap();
+      await dialog.getByRole("button", { name: "Ya, hapus", exact: true }).tap();
+
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("heading", { name: "Pilihan target" })).toBeFocused();
+      await expect(presets).toHaveValue("");
+      await expect(score).toHaveValue("30");
+      await expect(presets.locator("option")).toHaveText(["Pilih preset", "Target outdoor"]);
+      await expect(page.getByRole("status")).toHaveText("Preset berhasil dihapus.");
+
+      await page.goto("/");
+      const active = page.getByRole("region", { name: "Target aktif" });
+      await expect(active.getByRole("heading", { name: "Target indoor" })).toBeVisible();
+      await expect(active).toContainText("Maks. 25 per panah");
+      await page.getByRole("button", { name: "Ubah target" }).tap();
+
+      const picker = page.getByRole("dialog", { name: "Pilih target" });
+      await expect(picker.getByRole("button", { name: /Target indoor/ })).toHaveCount(0);
+      await expect(picker.getByRole("button", { name: /Target outdoor/ })).toBeVisible();
+      await expect(picker.getByRole("button", { name: /Ring 1–10/ })).toBeVisible();
+    });
+  }
+});
+
+test("preset deletion can be retried and a stale editor cannot restore it", async ({ page, context }) => {
+  await page.goto("/setting?tab=target");
+  await page.getByLabel("Nama preset", { exact: true }).fill("Target tes");
+  await page.getByRole("button", { name: "Simpan sebagai preset baru" }).click();
+
+  const otherTab = await context.newPage();
+  await otherTab.goto("/setting?tab=target");
+  const otherPresets = otherTab.getByRole("combobox", { name: "Preset tersimpan" });
+  await otherPresets.selectOption({ label: "Target tes" });
+
+  await page.evaluate(() => {
+    const removeItem = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      if (key.startsWith("targetPreset:")) {
+        Storage.prototype.removeItem = removeItem;
+        throw new DOMException("Synthetic failure", "SecurityError");
+      }
+      removeItem.call(this, key);
+    };
+  });
+
+  await page.getByRole("button", { name: "Hapus preset", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Hapus preset target?" });
+  await dialog.getByRole("button", { name: "Ya, hapus", exact: true }).click();
+
+  await expect(dialog).toContainText("Preset belum berhasil dihapus");
+  expect(await page.evaluate(() => Object.keys(localStorage)
+    .filter((key) => key.startsWith("targetPreset:")))).toHaveLength(1);
+
+  await dialog.getByRole("button", { name: "Coba lagi", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Preset tersimpan" })).toHaveCount(0);
+
+  await otherTab.getByRole("button", { name: "Perbarui preset", exact: true }).click();
+
+  await expect(otherTab.getByRole("status")).toContainText("Preset sudah dihapus");
+  await expect(otherPresets).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Preset tersimpan" })).toHaveCount(0);
+});
+
 test("a scoring session keeps its pass threshold through resume and history", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/setting");

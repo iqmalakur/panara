@@ -33,8 +33,17 @@ export function readSavedTargetPresets(
 }
 
 export function writeTargetPreset(
-  storage: Pick<Storage, "setItem">,
+  storage: Pick<Storage, "getItem" | "setItem">,
   { id, target }: SavedTargetPreset,
+  { updateExisting = false } = {},
 ) {
-  storage.setItem(`${PRESET_PREFIX}${id}`, JSON.stringify(target));
+  const key = `${PRESET_PREFIX}${id}`;
+  if (updateExisting && storage.getItem(key) === null) return false;
+
+  storage.setItem(key, JSON.stringify(target));
+  return true;
+}
+
+export function removeTargetPreset(storage: Pick<Storage, "removeItem">, id: string) {
+  storage.removeItem(`${PRESET_PREFIX}${id}`);
 }

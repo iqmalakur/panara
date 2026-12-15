@@ -35,7 +35,7 @@
 }
 
 .scoring-main button:not(:where(.note-section-trigger)),
-.settings-page button {
+.settings-page button:not(:where(dialog *)) {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -47,7 +47,7 @@
 }
 
 .scoring-main button:disabled,
-.settings-page button:disabled {
+.settings-page button:disabled:not(:where(dialog *)) {
   opacity: 0.48;
   cursor: default;
 }

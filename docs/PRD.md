@@ -13,6 +13,8 @@ On **Latihan**, choose a target, session mode, and input method. Enter a whole-n
 
 Built-in and saved target presets are available at setup. **Pengaturan** lets users edit target geometry, ring colors and scores, the default scoring threshold, and arrow display preferences. The target and applicable threshold are captured when a session starts. Later changes to those defaults apply to new sessions.
 
+In **Pengaturan → Target**, choose a **Preset tersimpan** and use **Hapus preset** to remove it from the target picker. Deletion requires confirmation and applies to user-saved presets. The active practice target, saved drafts, and history keep their own target configurations.
+
 ## Record and finish
 
 - **Papan Target** records a hit or a miss from a tap or a hold-and-release gesture. The aiming magnifier helps with precise placement. A shot inside the board's box but outside the scoring rings records a **Miss** worth zero. Leaving the box during an aim cancels the gesture.
